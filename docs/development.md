@@ -1,0 +1,183 @@
+# 开发与构建
+
+[返回项目首页](../README.md) · [模块结构](architecture.md) · [Windows 人工验收](acceptance.md)
+
+## 环境
+
+- Go 1.27.3 或更新版本，依赖清单见 [go.mod](../go.mod)。
+- MyGo 固定为 v0.10.0，使用 Go 原生 UI，无需 Node、Bun 或 WebView2。
+- 应用和剪贴板适配使用 MyGo 的跨平台实现，已通过 Linux amd64、macOS amd64 和 arm64 编译；macOS 与 Linux 的完整桌面行为仍待实机验证。
+- 截图采集和选区窗口定位仅实现 Windows；当前发布脚本与安装、便携包面向 Windows x64。
+
+首次运行需要下载 Go 依赖和对应平台的 MyGo 官方 SQLite 运行库；Windows 发布包包含 `Sqlitecore.dll`，终端用户运行时无需另行下载。Linux 桌面还需具备 MyGo 原生后端使用的系统图形库。
+
+## 本地运行
+
+在项目根目录执行：
+
+```sh
+go mod download
+go tool mygo dev
+```
+
+代码按功能组织：`app` 装配应用，`capture` 管理截图，`historyui` 管理历史界面，`settings` 管理设置，`clipboard` 管理剪贴板监听。存储、标注渲染和系统接口分别位于 `history`、`annotate`、`platform`。详细依赖见 [模块结构](architecture.md)。
+
+## macOS 与 Linux 构建状态
+
+以下命令已验证可编译应用二进制；它们不生成安装包，也不代表全部桌面功能已经验收。示例在 Linux/macOS shell 中运行：
+
+```sh
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o build/platform-check/grabvault-linux-amd64 .
+GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -o build/platform-check/grabvault-darwin-amd64 .
+GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -o build/platform-check/grabvault-darwin-arm64 .
+```
+
+剪贴板读写、界面和存储使用共享代码；MyGo 提供三平台的剪贴板观察机制，Linux 上的观察能力取决于桌面是否暴露剪贴板所有权变化。托盘、快捷键和启动项等桌面行为也需要在目标环境中验证。
+
+当前非 Windows 的 [截图适配](../internal/platform/desktop_other.go) 对显示器枚举、截图采集和选区定位返回不支持错误，机密剪贴板标记检测也尚未接入。新增平台截图时，需要实现这些接口，并补充该平台的权限、坐标与多屏缩放测试。
+
+## Windows 发布构建
+
+在项目根目录的 PowerShell 中运行：
+
+```powershell
+./scripts/build-windows.ps1
+```
+
+脚本依次执行普通测试、静态检查、MyGo Windows 构建和便携包打包。版本号来自 [mygo.json](../mygo.json)；更新版本时同步应用运行时版本和发布包说明。
+
+输出位于 `dist/windows-amd64/`：
+
+| 文件 | 用途 |
+| --- | --- |
+| `GrabVault.exe` | 应用程序 |
+| `Sqlitecore.dll` | SQLite 运行库 |
+| `grabvault-setup-<版本>-amd64.exe` | 安装包 |
+| `grabvault-portable-<版本>-amd64.zip` | 便携包 |
+| `SHA256SUMS.txt` | 应用、运行库和发布包的 SHA-256 校验值 |
+| `README.txt`、图标、许可文件 | 随包分发的说明和资源 |
+
+`build/`、`dist/` 与 MyGo 缓存由 `.gitignore` 排除。发布包上传到 GitHub Releases，源码中仅保留构建与发布流程。
+
+MyGo 在 Windows 上按需下载 NSIS。仅生成便携版时可运行：
+
+```powershell
+./scripts/build-windows.ps1 -SkipInstaller
+```
+
+便携版需保留 `GrabVault.exe` 与 `Sqlitecore.dll` 在同一目录。程序数据位于用户的 `%LOCALAPPDATA%\GrabVault\`，不在构建目录中。
+
+## 发布到 GitHub Releases
+
+项目仓库为 [yiicooi/GrabVault](https://github.com/yiicooi/GrabVault)，发布流程见 [Windows release](../.github/workflows/release-windows.yml)。
+
+首次将源码推送到仓库的默认分支后，进入 **Actions → Windows release → Run workflow**。流程读取 `mygo.json` 的版本号，运行测试和静态检查，在 Windows 上构建安装包与便携包，并发布对应的 `v<版本>` Release。使用仓库自带的 `GITHUB_TOKEN`，工作流声明所需的 `contents: write` 权限，无需在源码中保存个人访问令牌。
+
+后续发布时，先同步 `mygo.json`、应用运行时版本和发布说明，再提交更改并推送相应版本标签；也可以再次手动运行流程。标签中的版本必须与 `mygo.json` 一致，已经发布的版本不会被覆盖。
+
+```powershell
+$version = (Get-Content -LiteralPath mygo.json -Raw | ConvertFrom-Json).version
+git tag "v$version"
+git push origin "v$version"
+```
+
+在 Windows 本地生成与自动发布流程相同的附件：
+
+```powershell
+./scripts/build-windows.ps1 -PrepareRelease
+```
+
+也可以直接整理已经构建的发布文件：
+
+```sh
+go run ./cmd/package -release-dir dist/windows-release
+```
+
+公开下载附件位于 `dist/windows-release/`：
+
+| 附件 | 下载入口 |
+| --- | --- |
+| `GrabVault-Setup-x64.exe` | [最新版安装包](https://github.com/yiicooi/GrabVault/releases/latest/download/GrabVault-Setup-x64.exe) |
+| `GrabVault-Portable-x64.zip` | [最新版便携包](https://github.com/yiicooi/GrabVault/releases/latest/download/GrabVault-Portable-x64.zip) |
+| `SHA256SUMS.txt` | [两份下载文件的校验值](https://github.com/yiicooi/GrabVault/releases/latest/download/SHA256SUMS.txt) |
+
+稳定的附件名让 README 下载链接无需随版本更改。版本标签仍区分每次发布；本地 `dist/windows-amd64/` 中的文件继续保留版本号。发布流程先在草稿中上传全部附件，再公开 Release；首次发布前，上述下载入口暂不可用。
+
+## 从其他系统交叉编译
+
+在项目根目录执行：
+
+```sh
+go test ./...
+go vet ./...
+go tool mygo build -platform windows/amd64
+go run ./cmd/package
+```
+
+生成安装包需要安装 NSIS，并让 `makensis` 在 PATH 中；没有 NSIS 时，MyGo 会跳过安装程序。
+
+若目录中没有可用的 Git 元数据而构建报错，可为构建命令设置 `GOFLAGS=-buildvcs=false`。Windows 构建脚本已经处理此选项。
+
+## 图标生成
+
+应用、托盘和安装包共用红色剪刀与复制纸张组合图标。几何源文件为 [internal/branding/icon.go](../internal/branding/icon.go)，发布 PNG 为 [resources/icon.png](../resources/icon.png)。
+
+修改几何代码后，重新生成图标并构建应用：
+
+```sh
+go generate ./...
+```
+
+生成其他尺寸以检查托盘中的辨识度：
+
+```sh
+go run ./cmd/icon -size 32 -out build/icon-tray-32.png
+go run ./cmd/icon -size 256 -out build/icon-preview.png
+```
+
+`resources/icon.png` 是随源码保留的发布资源，`build/` 中的预览属于生成产物。
+
+## 自动测试与静态检查
+
+```sh
+go test ./...
+go test -race ./...
+go vet ./...
+```
+
+普通测试覆盖数据库迁移、内容分类、搜索与分页、收藏及备注、清理保护、标注导出、透明文字输入与拖动、窗口布局，以及设置保存失败时的快捷键回滚。
+
+默认测试不打开原生桌面窗口。界面测试通过 MyGo 的测试环境运行，数据库测试使用临时目录。
+
+## Windows 桌面集成测试
+
+在具备真实 Windows 桌面的环境运行：
+
+```powershell
+go test -tags integration -p 1 ./internal/platform ./internal/historyui ./internal/capture ./internal/app -run TestWindows -v -timeout 90s
+```
+
+- `platform`：显示器采集与物理坐标。
+- `historyui`：原生备注、收藏和删除确认。
+- `capture`：选区、标注、复制、PNG 导出和窗口恢复。
+- `app`：历史监听、托盘、失焦隐藏、设置期间保留主界面、休眠恢复与跨模块刷新。
+
+每个原生界面测试包启动独立的 MyGo 事件循环。`-p 1` 让它们依次运行，避免多个测试进程争用窗口焦点。测试使用临时数据库、内存剪贴板和合成画面，不修改系统剪贴板；平台采集测试在内存中验证真实采集，可见性测试仅读取本程序测试窗口内的 80×80 区域，不保存或上传图像。
+
+交叉编译测试程序后，将发布包中的 `Sqlitecore.dll` 放在测试程序旁。Linux 上的测试与交叉编译可以检查逻辑、界面布局和链接，不能替代 Windows 桌面测试。多屏混合缩放、快捷键冲突和开机启动的检查见 [人工验收](acceptance.md)。
+
+截图准备使用平台层的 DWM 同步：先隐藏需要隐藏的窗口，再等待桌面呈现完成。实现见 [desktop_windows.go](../internal/platform/desktop_windows.go)。
+
+## 生成界面预览
+
+在项目根目录的 PowerShell 中指定绝对输出路径，并禁用测试结果缓存：
+
+```powershell
+$env:GRABVAULT_PREVIEW_DIR = Join-Path (Get-Location) "build/previews"
+go test ./internal/historyui ./internal/capture ./internal/settings -count=1
+Remove-Item Env:GRABVAULT_PREVIEW_DIR
+```
+
+预览集中输出到项目根目录的 `build/previews/`，由 Git 忽略。选用的文档配图保存在 `docs/images/`。
+
+历史版本的内存采样结果与诊断方法见 [内存验证](memory.md)。第三方组件许可见 [许可说明](../resources/THIRD_PARTY_NOTICES.md)。

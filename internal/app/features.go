@@ -1,0 +1,66 @@
+package app
+
+import (
+	"github.com/egoist/mygo"
+
+	"grabvault/internal/capture"
+	"grabvault/internal/history"
+	"grabvault/internal/historyui"
+	"grabvault/internal/settings"
+)
+
+// Feature state lives in its controller. The shell connects user actions and
+// results without allowing feature packages to depend on each other.
+func (a *App) initFeatures() {
+	current := func() history.Settings { return a.settings }
+	active := func() bool { return a.capturer != nil && a.capturer.Active() }
+	a.historyView = historyui.New(historyui.Config{
+		Context: a.ctx, Store: a.store, Clipboard: a.source,
+		Task: a.task, Update: a.update, Settings: current,
+		SettingsChanged: a.applySettings,
+		Paused:          a.paused, CaptureActive: active,
+		Capture:      func(full bool) { a.capturer.Start(full, nil) },
+		ShowSettings: func() { a.preferences.Open() },
+		TogglePause:  a.togglePause, Show: a.show,
+		CleanupMonths: func() string { return a.preferences.CleanupMonths() },
+		RetryClipboard: func() {
+			if a.monitor != nil {
+				a.monitor.Notify()
+			}
+		}, Notice: a.notice,
+	})
+	a.historyView.SetWindow(a.win)
+	a.preferences = settings.New(settings.Config{
+		Context: a.ctx, Store: a.store, Directory: a.dir, Current: current,
+		Task: a.task, Update: a.update, RegisterShortcuts: a.registerShortcuts,
+		Changed: func(next history.Settings) {
+			a.applySettings(next)
+			a.historyView.Reload()
+		},
+		Notice: a.notice, CaptureActive: active,
+		OpenCleanup: func() { a.historyView.OpenCleanup() }, Closed: a.scheduleIdleRelease,
+	})
+	a.capturer = capture.New(capture.Config{
+		Context: a.ctx, Store: a.store, Clipboard: a.source, Screens: a.screens,
+		Settings: current, Paused: a.paused, Quitting: func() bool { return a.quitting },
+		Windows: func() []*mygo.Window { return []*mygo.Window{a.win, a.preferences.Window()} },
+		Task:    a.task, Update: a.update, Report: a.report, Notice: a.notice,
+		HistoryChanged: func(id int64) {
+			if id > 0 {
+				a.historyView.Copied(id)
+			} else {
+				a.historyView.Reload()
+			}
+		},
+		CapacityAvailable: func() { a.historyView.SetCapacityBlocked(false) },
+		Finished:          a.scheduleIdleRelease,
+	})
+}
+
+func (a *App) applySettings(next history.Settings) {
+	a.settings = next
+	a.preferences.SetKeepMonths(next.KeepMonths)
+	if a.historyView.Usage() < next.Limit {
+		a.historyView.SetCapacityBlocked(false)
+	}
+}

@@ -1,0 +1,32 @@
+package settings
+
+import (
+	"strconv"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+
+	"grabvault/internal/history"
+)
+
+func (a *Controller) Open() {
+	if a.config.CaptureActive() {
+		return
+	}
+	a.opening = true
+	defer func() { a.opening = false }()
+	if a.win != nil && !a.win.IsDestroyed() {
+		a.win.Show()
+		a.win.Focus()
+		return
+	}
+	a.draft = a.config.Current()
+	a.limitInput = strconv.FormatInt(a.config.Current().Limit/1_000_000, 10)
+	a.settingsMonths = strconv.Itoa(a.config.Current().KeepMonths)
+	a.annotationWidthInput = strconv.Itoa(a.config.Current().DefaultAnnotationWidth)
+	a.startup = mygo.App.OpenAtLogin()
+	a.win = mygo.NewWindow(mygo.WindowOptions{Title: "GrabVault · 设置", Width: 580, Height: 700, MinWidth: 520, MinHeight: 570, Content: ui.View(a.view)})
+	a.win.OnClosed(a.config.Closed)
+}
+
+func retentionMonths(s history.Settings) string { return strconv.Itoa(s.KeepMonths) }

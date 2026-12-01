@@ -1,0 +1,78 @@
+# Build output and MyGo cache
+/build/
+/dist/
+/.mygo/
+/.cache/
+/.gocache/
+/.gomodcache/
+
+# Compiled programs, libraries and debug files
+/GrabVault
+/grabvault
+*.exe
+*.dll
+*.so
+*.dylib
+*.a
+*.lib
+*.o
+*.obj
+*.syso
+*.pdb
+*.test
+
+# Test reports, coverage, profiling and generated previews
+/coverage/
+/coverage*.out
+/coverage*.html
+/test-results/
+/test-output/
+/preview/
+/previews/
+*.prof
+*.pprof
+
+# Local history databases and SQLite sidecar files
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite-journal
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+*.sqlite3-journal
+
+# Temporary files, logs and locally created release archives
+/tmp/
+/temp/
+/.tmp/
+*.log
+*.tmp
+*.temp
+*.bak
+*.dmp
+/*.zip
+/*.7z
+/*.tar
+/*.tar.gz
+
+# Local environment and editor settings
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+/.idea/
+/.vscode/
+*.swp
+*.swo
+*~
+
+# Operating system metadata
+.DS_Store
+Thumbs.db
+Desktop.ini

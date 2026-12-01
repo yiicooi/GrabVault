@@ -1,0 +1,120 @@
+// Package settings owns the preferences window, draft and save workflow.
+package settings
+
+import (
+	"context"
+
+	"github.com/egoist/mygo"
+
+	"grabvault/internal/history"
+)
+
+type Store interface {
+	SaveSettings(context.Context, history.Settings) error
+}
+
+type Config struct {
+	Context           context.Context
+	Store             Store
+	Directory         string
+	Current           func() history.Settings
+	Task              func(func())
+	Update            func(func())
+	RegisterShortcuts func(history.Settings) error
+	Changed           func(history.Settings)
+	Notice            func(string, bool)
+	CaptureActive     func() bool
+	OpenCleanup       func()
+	Closed            func()
+}
+
+type Controller struct {
+	config                                           Config
+	win                                              *mygo.Window
+	draft                                            history.Settings
+	limitInput, annotationWidthInput, settingsMonths string
+	startup, saving                                  bool
+	opening                                          bool
+	status                                           string
+}
+
+func New(config Config) *Controller {
+	if config.Context == nil {
+		config.Context = context.Background()
+	}
+	if config.Current == nil {
+		config.Current = history.DefaultSettings
+	}
+	if config.Task == nil {
+		config.Task = func(fn func()) {
+			if config.Context.Err() == nil {
+				fn()
+			}
+		}
+	}
+	if config.Update == nil {
+		config.Update = func(fn func()) {
+			if config.Context.Err() == nil {
+				fn()
+			}
+		}
+	}
+	if config.RegisterShortcuts == nil {
+		config.RegisterShortcuts = func(history.Settings) error { return nil }
+	}
+	if config.Changed == nil {
+		config.Changed = func(history.Settings) {}
+	}
+	if config.CaptureActive == nil {
+		config.CaptureActive = func() bool { return false }
+	}
+	if config.OpenCleanup == nil {
+		config.OpenCleanup = func() {}
+	}
+	if config.Closed == nil {
+		config.Closed = func() {}
+	}
+	return &Controller{config: config, draft: config.Current()}
+}
+func (c *Controller) notice(message string, warn bool) {
+	c.status = message
+	if c.config.Notice != nil {
+		c.config.Notice(message, warn)
+	}
+}
+func (c *Controller) report(err error) {
+	if err != nil {
+		c.notice(err.Error(), true)
+	}
+}
+func (c *Controller) Window() *mygo.Window { return c.win }
+func (c *Controller) Busy() bool           { return c.saving }
+func (c *Controller) Visible() bool        { return c.win != nil && !c.win.IsDestroyed() && c.win.IsVisible() }
+
+// Active also covers native focus changes during initial window creation.
+func (c *Controller) Active() bool { return c.opening || c.Visible() }
+
+func (c *Controller) Release() {
+	if c.win != nil && !c.win.IsDestroyed() {
+		c.win.Destroy()
+	}
+}
+
+// CleanupMonths transfers the visible draft's retention value to cleanup.
+func (c *Controller) CleanupMonths() string {
+	if c.Visible() {
+		c.win.Hide()
+		return c.settingsMonths
+	}
+	return retentionMonths(c.config.Current())
+}
+func (c *Controller) SetKeepMonths(months int) {
+	c.draft.KeepMonths = months
+	c.settingsMonths = retentionMonths(c.draft)
+}
+
+func (c *Controller) invalidate() {
+	if c.win != nil && !c.win.IsDestroyed() {
+		c.win.Invalidate()
+	}
+}
