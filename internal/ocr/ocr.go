@@ -106,6 +106,9 @@ func (p *process) Recognize(ctx context.Context, im image.Image) (string, error)
 		}
 		return "", failure
 	}
+	if detail := workerLogDetail(logs.String()); detail != "" {
+		log.Printf("ocr worker: %s", detail)
+	}
 	if output.overflow {
 		return "", errors.New("识别结果过大，请缩小截图区域")
 	}

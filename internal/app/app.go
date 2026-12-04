@@ -30,6 +30,7 @@ type App struct {
 	screens       platform.ScreenCapturer
 	win, dispatch *mygo.Window
 	tray          *mygo.Tray
+	trayReady     bool
 	settings      history.Settings
 	dir           string
 	monitor       *clipboard.Monitor
@@ -54,7 +55,7 @@ func DataDirectory() (string, error) {
 
 func Run() error {
 	mygo.App.SetName("GrabVault")
-	mygo.App.SetVersion("0.3.14")
+	mygo.App.SetVersion("0.3.15")
 	if !mygo.App.RequestSingleInstanceLock() {
 		return nil
 	}
@@ -115,7 +116,7 @@ func Run() error {
 				a.initFeatures()
 				a.historyView.SetStatus("本地记录已开启")
 				a.setupDesktop()
-				log.Printf("startup: desktop initialized, tray_created=%t", a.tray != nil)
+				log.Printf("startup: desktop initialized, tray_created=%t tray_registered=%t", a.tray != nil, a.trayReady)
 				a.historyView.Reload()
 			})
 		})

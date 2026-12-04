@@ -13,7 +13,7 @@ const idleReleaseDelay = 2 * time.Second
 func (a *App) scheduleIdleRelease() {
 	// Until desktop startup succeeds, this window is the only way back into
 	// the app. In particular, the installer can take focus during first launch.
-	if a.tray == nil {
+	if !a.hasTray() {
 		return
 	}
 	a.idleEpoch++
@@ -27,7 +27,7 @@ func (a *App) scheduleIdleRelease() {
 		case <-timer.C:
 		}
 		a.update(func() {
-			if epoch != a.idleEpoch || a.quitting || a.tray == nil || a.capturer.Active() || a.preferences.Busy() || a.win == nil || a.win.IsVisible() {
+			if epoch != a.idleEpoch || a.quitting || !a.hasTray() || a.capturer.Active() || a.preferences.Busy() || a.win == nil || a.win.IsVisible() {
 				return
 			}
 			if a.preferences.Active() {

@@ -5,6 +5,7 @@ if ($SkipInstaller -and $PrepareRelease) {
 }
 $previousGoFlags = $env:GOFLAGS
 $previousOCRBundle = $env:GRABVAULT_OCR_BUNDLE
+$previousTestRuntime = $env:GRABVAULT_OCR_TEST_RUNTIME
 $env:GOFLAGS = ("$previousGoFlags -buildvcs=false").Trim()
 Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
@@ -15,10 +16,14 @@ try {
     & ./scripts/test-windows-runtime.ps1
     & ./scripts/build-ocr.ps1
     $env:GRABVAULT_OCR_BUNDLE = (Resolve-Path "resources/windows-amd64/ocr").Path
+    $env:GRABVAULT_OCR_TEST_RUNTIME = (Resolve-Path "build/ocr-native-windows/runtime-fixture/onnxruntime.dll").Path
     try {
         go test ./internal/ocr -run '^TestNative' -count=1 -timeout 120s
         if ($LASTEXITCODE -ne 0) { throw "Native OCR smoke tests failed" }
-    } finally { $env:GRABVAULT_OCR_BUNDLE = $previousOCRBundle }
+    } finally {
+        $env:GRABVAULT_OCR_BUNDLE = $previousOCRBundle
+        $env:GRABVAULT_OCR_TEST_RUNTIME = $previousTestRuntime
+    }
     $buildArgs = @("tool", "mygo", "build", "-platform", "windows/amd64")
     if ($SkipInstaller) { $buildArgs += "-skip-installer" }
     & go @buildArgs

@@ -50,8 +50,18 @@ target_include_directories(onnxruntime INTERFACE "${ONNXRUNTIME_ROOT}/include")
 add_executable(GrabVaultOCR worker.cpp)
 target_include_directories(GrabVaultOCR PRIVATE "${OPENCV_SOURCE}/modules/core/include"
   "${OPENCV_SOURCE}/modules/imgproc/include" "${OPENCV_SOURCE}/modules/imgcodecs/include"
-  "${CMAKE_BINARY_DIR}")
-target_link_libraries(GrabVaultOCR PRIVATE onnxruntime opencv_core opencv_imgproc opencv_imgcodecs clipper)
+  "${CMAKE_BINARY_DIR}" "${ONNXRUNTIME_ROOT}/include")
+target_link_libraries(GrabVaultOCR PRIVATE opencv_core opencv_imgproc opencv_imgcodecs clipper)
+if(NOT WIN32)
+  target_link_libraries(GrabVaultOCR PRIVATE onnxruntime)
+else()
+  # Test-only incompatible runtime. Never install it into the OCR bundle.
+  add_library(GrabVaultOCRTestRuntime SHARED EXCLUDE_FROM_ALL testdata/runtime_mismatch.cpp)
+  target_include_directories(GrabVaultOCRTestRuntime PRIVATE "${ONNXRUNTIME_ROOT}/include")
+  set_target_properties(GrabVaultOCRTestRuntime PROPERTIES PREFIX "" OUTPUT_NAME "onnxruntime"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/runtime-fixture"
+    RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/runtime-fixture")
+endif()
 if(MSVC)
   target_compile_options(GrabVaultOCR PRIVATE /utf-8 /W4)
   # Ship a complete portable bundle without requiring a VC redistributable

@@ -11,9 +11,14 @@ import (
 	"grabvault/internal/history"
 )
 
+const trayID = "dev.grabvault.desktop.tray"
+
+func (a *App) hasTray() bool { return a.tray != nil && a.trayReady }
+
 func (a *App) setupDesktop() {
 	mygo.App.SetMenu(nil)
 	a.buildTray()
+	a.watchTray()
 	if err := a.registerShortcuts(a.settings); err != nil {
 		a.notice("快捷键不可用，请在设置中修改："+err.Error(), true)
 	}
@@ -66,7 +71,7 @@ func (a *App) buildTray() {
 		a.tray.SetMenu(menu)
 		return
 	}
-	tray, err := mygo.NewTray(mygo.TrayOptions{Icon: branding.Icon(32), ToolTip: "GrabVault · 本地剪贴板与截图", Menu: menu})
+	tray, err := mygo.NewTray(mygo.TrayOptions{ID: trayID, Icon: branding.Icon(32), ToolTip: "GrabVault · 本地剪贴板与截图", Menu: menu})
 	if err != nil {
 		log.Printf("desktop: creating tray failed: %v", err)
 		a.notice("托盘不可用："+err.Error(), true)
@@ -75,6 +80,11 @@ func (a *App) buildTray() {
 		// Windows sends left-button releases even when the tray has a
 		// right-click menu. Both a click and a double-click open history.
 		tray.OnClick(a.show)
+		// MyGo defers NIM_ADD. Bounds flushes that add before the native
+		// registration check; an overflow icon need not have visible bounds.
+		tray.Bounds()
+		a.trayReady, err = nativeTrayRegistered()
+		log.Printf("desktop: tray registration ready=%t error=%v", a.trayReady, err)
 	}
 }
 

@@ -1,5 +1,11 @@
 // PP-OCRv6 small inference pipeline. Pre/post-processing follows PaddleOCR's
 // DB detector and CTC recognizer conventions. See THIRD_PARTY_NOTICES.md.
+#ifdef _WIN32
+#define ORT_API_MANUAL_INIT
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
 #include <onnxruntime_cxx_api.h>
 #include <opencv2/core.hpp>
 #include <opencv2/imgcodecs.hpp>
@@ -22,6 +28,53 @@
 #endif
 
 using Box = std::array<cv::Point2f, 4>;
+
+#ifdef _WIN32
+// Do not import ORT by basename: Windows can resolve that import to a different
+// runtime before main. Bind the C++ API only after loading the bundled DLL by
+// absolute path and checking the requested API version.
+class RuntimeLibrary {
+    HMODULE module_;
+public:
+    explicit RuntimeLibrary(const std::filesystem::path& directory) : module_(nullptr) {
+        auto path = std::filesystem::absolute(directory / L"onnxruntime.dll").make_preferred();
+        module_ = LoadLibraryExW(path.c_str(), nullptr,
+            LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!module_) {
+            DWORD error = GetLastError();
+            throw std::runtime_error("Cannot load bundled ONNX Runtime: path=" +
+                path.u8string() + ", Windows error=" + std::to_string(error));
+        }
+        try {
+            auto entry = reinterpret_cast<decltype(&OrtGetApiBase)>(GetProcAddress(module_, "OrtGetApiBase"));
+            if (!entry) throw std::runtime_error("Bundled ONNX Runtime has no OrtGetApiBase: " + path.u8string());
+            std::vector<wchar_t> loaded(32768);
+            DWORD length = GetModuleFileNameW(module_, loaded.data(), DWORD(loaded.size()));
+            if (!length || length >= loaded.size()) throw std::runtime_error("Cannot inspect loaded ONNX Runtime path");
+            std::filesystem::path actual(std::wstring(loaded.data(), length));
+            if (!std::filesystem::equivalent(path, actual))
+                throw std::runtime_error("Unexpected ONNX Runtime path: " + actual.u8string());
+            const OrtApiBase* base = entry();
+            if (!base || !base->GetApi || !base->GetVersionString)
+                throw std::runtime_error("Invalid ONNX Runtime entry point: " + actual.u8string());
+            const char* version = base->GetVersionString();
+            const OrtApi* api = base->GetApi(ORT_API_VERSION);
+            if (!api) throw std::runtime_error("ONNX Runtime API mismatch: required=" +
+                std::to_string(ORT_API_VERSION) + ", loaded=" + (version ? version : "unknown") +
+                ", path=" + actual.u8string());
+            Ort::InitApi(api);
+            std::cerr << "OCR runtime: version=" << (version ? version : "unknown")
+                << ", path=" << actual.u8string() << '\n';
+        } catch (...) {
+            FreeLibrary(module_);
+            throw;
+        }
+    }
+    ~RuntimeLibrary() { FreeLibrary(module_); }
+    RuntimeLibrary(const RuntimeLibrary&) = delete;
+    RuntimeLibrary& operator=(const RuntimeLibrary&) = delete;
+};
+#endif
 
 static std::string json_string(const std::string& text) {
     std::string out = "\"";
@@ -223,6 +276,9 @@ int main(int argc, char** argv) {
 #endif
     try {
         if (argc != 2) throw std::runtime_error("Expected model directory argument");
+#ifdef _WIN32
+        RuntimeLibrary runtime{std::filesystem::path(argv[1])};
+#endif
         return run(std::filesystem::path(argv[1]));
     } catch (const std::exception& error) {
         std::cerr << "OCR: " << error.what() << '\n';

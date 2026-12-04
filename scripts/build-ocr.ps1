@@ -30,7 +30,7 @@ try {
     )
     & $cmakePath @configureArguments
     if ($LASTEXITCODE -ne 0) { throw "OCR CMake configuration failed" }
-    & $cmakePath --build build/ocr-native-windows --config Release --target GrabVaultOCR --parallel 4
+    & $cmakePath --build build/ocr-native-windows --config Release --target GrabVaultOCR GrabVaultOCRTestRuntime --parallel 4
     if ($LASTEXITCODE -ne 0) { throw "OCR worker build failed" }
     & $cmakePath --install build/ocr-native-windows --config Release --component Unspecified
     if ($LASTEXITCODE -ne 0) { throw "OCR worker installation failed" }
