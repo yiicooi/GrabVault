@@ -56,7 +56,8 @@ if(NOT WIN32)
   target_link_libraries(GrabVaultOCR PRIVATE onnxruntime)
 else()
   # Test-only incompatible runtime. Never install it into the OCR bundle.
-  add_library(GrabVaultOCRTestRuntime SHARED EXCLUDE_FROM_ALL testdata/runtime_mismatch.cpp)
+  add_library(GrabVaultOCRTestRuntime SHARED EXCLUDE_FROM_ALL
+    testdata/runtime_mismatch.cpp testdata/runtime_mismatch.def)
   target_include_directories(GrabVaultOCRTestRuntime PRIVATE "${ONNXRUNTIME_ROOT}/include")
   set_target_properties(GrabVaultOCRTestRuntime PROPERTIES PREFIX "" OUTPUT_NAME "onnxruntime"
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/runtime-fixture"

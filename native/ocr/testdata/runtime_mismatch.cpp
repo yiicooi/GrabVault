@@ -6,6 +6,8 @@ static const OrtApi* ORT_API_CALL get_api(uint32_t) noexcept { return nullptr; }
 static const char* ORT_API_CALL get_version() noexcept { return "1.17.1"; }
 static const OrtApiBase api_base{get_api, get_version};
 
-extern "C" __declspec(dllexport) const OrtApiBase* ORT_API_CALL OrtGetApiBase() noexcept {
+// Inherit the header's linkage and declaration. Export through the .def file
+// instead of adding a different DLL linkage attribute to this definition.
+ORT_EXPORT const OrtApiBase* ORT_API_CALL OrtGetApiBase(void) NO_EXCEPTION {
     return &api_base;
 }
