@@ -17,11 +17,17 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Could not prepare OCR dependencies" }
     $ocrCache = (Resolve-Path "build/ocr-deps").Path
     $ocrOutput = (Resolve-Path $OutputDirectory).Path
-    & $cmakePath -S native/ocr -B build/ocr-native-windows -A x64 `
-        "-DONNXRUNTIME_ROOT=$ocrCache/ort" `
-        "-DOPENCV_SOURCE=$ocrCache/opencv/opencv-4.12.0" `
-        "-DCLIPPER_SOURCE=$ocrCache/clipper/Clipper2-Clipper2_1.5.4" `
-        "-DCMAKE_INSTALL_PREFIX=$ocrOutput" -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+    # Keep -D values as strings: PowerShell can split an unquoted dotted value
+    # such as -DCMAKE_POLICY_VERSION_MINIMUM=3.5 into separate native arguments.
+    $configureArguments = @(
+        "-S", "native/ocr", "-B", "build/ocr-native-windows", "-A", "x64",
+        "-DONNXRUNTIME_ROOT=$ocrCache/ort",
+        "-DOPENCV_SOURCE=$ocrCache/opencv/opencv-4.12.0",
+        "-DCLIPPER_SOURCE=$ocrCache/clipper/Clipper2-Clipper2_1.5.4",
+        "-DCMAKE_INSTALL_PREFIX=$ocrOutput",
+        "-DCMAKE_POLICY_VERSION_MINIMUM:STRING=3.5"
+    )
+    & $cmakePath @configureArguments
     if ($LASTEXITCODE -ne 0) { throw "OCR CMake configuration failed" }
     & $cmakePath --build build/ocr-native-windows --config Release --target GrabVaultOCR --parallel 4
     if ($LASTEXITCODE -ne 0) { throw "OCR worker build failed" }
