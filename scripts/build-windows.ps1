@@ -11,6 +11,8 @@ Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
     go test ./...
     if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
+    go test github.com/egoist/mygo/internal/windows -run '^TestTrayRefused$' -count=1
+    if ($LASTEXITCODE -ne 0) { throw "Windows tray backend regression failed" }
     go vet ./...
     if ($LASTEXITCODE -ne 0) { throw "Static checks failed" }
     & ./scripts/test-windows-runtime.ps1

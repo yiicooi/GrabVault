@@ -90,7 +90,7 @@ Linux 的剪贴板监听、托盘和全局快捷键受桌面环境影响。当�
 
 ## 开发
 
-要求 **Go 1.27.3 或更新版本**，依赖固定为 **MyGo v0.10.0**；无需 Node、Bun 或 WebView2。
+要求 **Go 1.27.3 或更新版本**，依赖固定为 **MyGo v0.11.1**；无需 Node、Bun 或 WebView2。
 
 ```sh
 go mod download

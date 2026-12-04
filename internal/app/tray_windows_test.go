@@ -3,8 +3,8 @@
 package app
 
 import (
-	"errors"
 	"fmt"
+	"hash/fnv"
 	"testing"
 	"time"
 	"unsafe"
@@ -13,29 +13,89 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+// Test probes only: production registration and TaskbarCreated recovery are
+// owned exclusively by MyGo, without private window/ID/message assumptions.
+var trayTestUser = windows.NewLazySystemDLL("user32.dll")
+var trayTestNotify = windows.NewLazySystemDLL("shell32.dll").NewProc("Shell_NotifyIconW")
+
+type trayTestData struct {
+	Size               uint32
+	Wnd                uintptr
+	ID, Flags, Message uint32
+	Icon               uintptr
+	Tip                [128]uint16
+	State, StateMask   uint32
+	Info               [256]uint16
+	Version            uint32
+	InfoTitle          [64]uint16
+	InfoFlags          uint32
+	GUID               windows.GUID
+	BalloonIcon        uintptr
+}
+
+func trayTestOwner() uintptr {
+	class, _ := windows.UTF16PtrFromString("MyGoApp")
+	var after uintptr
+	for {
+		h, _, _ := trayTestUser.NewProc("FindWindowExW").Call(0, after, uintptr(unsafe.Pointer(class)), 0)
+		if h == 0 {
+			return 0
+		}
+		after = h
+		var pid uint32
+		trayTestUser.NewProc("GetWindowThreadProcessId").Call(h, uintptr(unsafe.Pointer(&pid)))
+		if pid == windows.GetCurrentProcessId() {
+			return h
+		}
+	}
+}
+
+func trayTestNumber() uint32 {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(trayID))
+	return h.Sum32() | 1<<31
+}
+
+func trayTestRegistered() bool {
+	d := trayTestData{Wnd: trayTestOwner(), ID: trayTestNumber(), Flags: 4}
+	d.Size = uint32(unsafe.Sizeof(d))
+	copy(d.Tip[:], windows.StringToUTF16(trayToolTip))
+	ok, _, _ := trayTestNotify.Call(1, uintptr(unsafe.Pointer(&d)))
+	return ok != 0
+}
+
+func recreateTestTaskbar() error {
+	owner := trayTestOwner()
+	if owner == 0 {
+		return fmt.Errorf("test tray owner not found")
+	}
+	d := trayTestData{Wnd: owner, ID: trayTestNumber()}
+	d.Size = uint32(unsafe.Sizeof(d))
+	if ok, _, _ := trayTestNotify.Call(2, uintptr(unsafe.Pointer(&d))); ok == 0 {
+		return fmt.Errorf("could not remove the test icon")
+	}
+	if trayTestRegistered() {
+		return fmt.Errorf("removed icon still registered")
+	}
+	name, _ := windows.UTF16PtrFromString("TaskbarCreated")
+	message, _, err := trayTestUser.NewProc("RegisterWindowMessageW").Call(uintptr(unsafe.Pointer(name)))
+	if message == 0 {
+		return fmt.Errorf("register TaskbarCreated: %v", err)
+	}
+	// Address this process only; no Explorer restart or global broadcast.
+	trayTestUser.NewProc("SendMessageW").Call(owner, message, 0, 0)
+	if !trayTestRegistered() {
+		return fmt.Errorf("TaskbarCreated did not restore the test icon")
+	}
+	return nil
+}
+
 func TestWindowsTrayActivationRestoresHiddenAndMinimizedHistory(t *testing.T) {
 	a := testApp
-	user := windows.NewLazySystemDLL("user32.dll")
-	class, _ := windows.UTF16PtrFromString("MyGoApp")
 	var owner uintptr
-	mygo.RunOnMain(func() {
-		var after uintptr
-		for {
-			h, _, _ := user.NewProc("FindWindowExW").Call(0, after, uintptr(unsafe.Pointer(class)), 0)
-			if h == 0 {
-				break
-			}
-			after = h
-			var pid uint32
-			user.NewProc("GetWindowThreadProcessId").Call(h, uintptr(unsafe.Pointer(&pid)))
-			if pid == windows.GetCurrentProcessId() {
-				owner = h
-				break
-			}
-		}
-	})
+	mygo.RunOnMain(func() { owner = trayTestOwner() })
 	if owner == 0 {
-		t.Fatal("couldn't find the test process's tray owner")
+		t.Fatal("test tray owner not found")
 	}
 	for _, state := range []string{"hidden", "minimized", "released"} {
 		mygo.RunOnMain(func() {
@@ -49,9 +109,8 @@ func TestWindowsTrayActivationRestoresHiddenAndMinimizedHistory(t *testing.T) {
 		if state == "released" {
 			waitWindows(t, func() bool { return a.win.IsDestroyed() })
 		}
-		// Reproduce native callback messages rather than calling App.show directly.
 		for _, event := range []uintptr{0x0202, 0x0203, 0x0202} {
-			if ok, _, err := user.NewProc("PostMessageW").Call(owner, 0x8003, uintptr(nativeTrayNumber()), event); ok == 0 {
+			if ok, _, err := trayTestUser.NewProc("PostMessageW").Call(owner, 0x8003, uintptr(trayTestNumber()), event); ok == 0 {
 				t.Fatal(err)
 			}
 		}
@@ -59,87 +118,64 @@ func TestWindowsTrayActivationRestoresHiddenAndMinimizedHistory(t *testing.T) {
 	}
 }
 
-func TestWindowsTrayFailureDoesNotStealSettingsOrOtherWindowFocus(t *testing.T) {
+func TestWindowsTaskbarCreatedRestoresTrayWithoutPolling(t *testing.T) {
+	var err error
+	mygo.RunOnMain(func() { err = recreateTestTaskbar() })
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWindowsTaskbarCreatedDoesNotStealSettingsFocus(t *testing.T) {
 	a := testApp
-	var previousProbe func() (bool, error)
-	var previousRepair func(*App) error
-	var other *mygo.Window
-	mygo.RunOnMain(func() {
-		a.show()
-		previousProbe = probeTrayRegistration
-		previousRepair = repairTrayRegistration
-		probeTrayRegistration = func() (bool, error) { return false, errors.New("simulated persistent tray failure") }
-		repairTrayRegistration = func(*App) error { return errors.New("simulated persistent tray registration failure") }
-		other = mygo.NewWindow(mygo.WindowOptions{Title: "GrabVault · 托盘失败焦点测试", Width: 300, Height: 200, Hidden: true})
-		a.preferences.Open()
-	})
+	mygo.RunOnMain(func() { a.show(); a.preferences.Open() })
 	defer mygo.RunOnMain(func() {
-		probeTrayRegistration = previousProbe
-		repairTrayRegistration = previousRepair
-		a.trayReady, _ = nativeTrayRegistered()
 		a.show()
 		if a.preferences.Visible() {
 			a.preferences.Window().Close()
 		}
-		other.Destroy()
 	})
 	waitWindows(t, func() bool { return a.preferences.Window().IsFocused() })
-	// Exercise multiple recovery attempts while settings owns focus.
 	for range 3 {
-		mygo.RunOnMain(a.checkTray)
-		time.Sleep(150 * time.Millisecond)
+		var err error
+		mygo.RunOnMain(func() { err = recreateTestTaskbar() })
+		if err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(100 * time.Millisecond)
 		mygo.RunOnMain(func() {
 			if !a.preferences.Window().IsFocused() {
-				t.Error("background tray retry stole focus from settings")
+				t.Error("TaskbarCreated stole settings focus")
 			}
 		})
 	}
-	mygo.RunOnMain(func() {
-		a.preferences.Window().Close()
-		other.Show()
-		other.Focus()
-	})
-	waitWindows(t, other.IsFocused)
-	mygo.RunOnMain(func() {
-		a.win.Hide()
-		a.checkTray()
-	})
-	time.Sleep(150 * time.Millisecond)
-	mygo.RunOnMain(func() {
-		if !other.IsFocused() || !a.win.IsVisible() {
-			t.Error("tray recovery failed to restore a taskbar entry without activation")
-		}
-	})
 }
 
-func TestWindowsTrayRecoversWhenShellLosesRegistration(t *testing.T) {
+func TestWindowsTrayExistsBeforeStorageIsAvailable(t *testing.T) {
 	a := testApp
-	var previous *mygo.Tray
-	var failure string
 	mygo.RunOnMain(func() {
-		a.show()
-		ready, err := nativeTrayRegistered()
-		if err != nil || !ready || !a.hasTray() {
-			failure = fmt.Sprintf("initial tray is not registered: %v", err)
+		store := a.store
+		defer func() { a.store = store; a.buildTray() }()
+		a.store = nil
+		a.releaseDesktopTray()
+		a.buildTray()
+		if a.tray == nil {
+			t.Error("storage failure prevented tray creation")
 			return
 		}
-		owner, _ := nativeTrayOwner()
-		data := trayNotifyData{Wnd: owner, ID: nativeTrayNumber()}
-		data.Size = uint32(unsafe.Sizeof(data))
-		if ok, _, _ := shellNotifyIcon.Call(2, uintptr(unsafe.Pointer(&data))); ok == 0 {
-			failure = "could not remove the test icon"
-			return
+		for _, item := range a.buildTrayMenu().Items() {
+			switch item.Label {
+			case "", "打开剪贴板历史", "退出 GrabVault":
+			default:
+				if !item.Disabled {
+					t.Errorf("storage action %q enabled before initialization", item.Label)
+				}
+			}
 		}
-		previous = a.tray
-		if ready, _ := nativeTrayRegistered(); ready {
-			failure = "probe accepted an icon no longer registered with Explorer"
+		// Flush the deferred first add, then query registration directly.
+		a.tray.Bounds()
+		if !trayTestRegistered() {
+			t.Error("early tray was not registered")
 		}
-	})
-	if failure != "" {
-		t.Fatal(failure)
-	}
-	waitWindows(t, func() bool {
-		ready, _ := nativeTrayRegistered()
-		return ready && a.hasTray() && a.tray == previous
 	})
 }

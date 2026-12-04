@@ -5,7 +5,7 @@
 ## 环境
 
 - Go 1.27.3 或更新版本，依赖清单见 [go.mod](../go.mod)。
-- MyGo 固定为 v0.10.0，使用 Go 原生 UI，无需 Node、Bun 或 WebView2。
+- MyGo 固定为 v0.11.1，使用 Go 原生 UI，无需 Node、Bun 或 WebView2。
 - 应用和剪贴板适配使用 MyGo 的跨平台实现，已通过 Linux amd64、macOS amd64 和 arm64 编译；macOS 与 Linux 的完整桌面行为仍待实机验证。
 - 截图采集和选区窗口定位仅实现 Windows；当前发布脚本与安装、便携包面向 Windows x64。
 
@@ -92,7 +92,9 @@ Remove-Item Env:GRABVAULT_OCR_BUNDLE
 
 Windows 构建脚本自动执行该测试。普通 Go 测试不需要模型或 C++ 工具链，覆盖工作进程通信、取消、超时、资源损坏和界面逻辑。桌面集成测试中的 `TestWindowsOCR*` 使用替代引擎验证侧栏不创建新窗口、截图保持显示、取消和复制关闭。
 
-Windows OCR 工作进程按绝对路径加载随包的 `onnxruntime.dll`，检查 API 版本后再初始化识别引擎，不使用按 DLL 名称解析的静态导入。构建脚本另外生成不随包分发的测试 DLL，并通过 `GRABVAULT_OCR_TEST_RUNTIME` 运行版本冲突回归测试：其他搜索目录中的同名旧 DLL 不影响识别，组件缺失或 API 不兼容会返回结构化错误。Windows 托盘使用固定 ID，定时检查并通过原生接口补注册，不因探测失败而删除已有图标。后台恢复不抢焦点，设置或截图打开时不拉起主窗口；原生回归测试覆盖图标丢失和持续注册失败，不重启 Explorer。文件日志优先写入，Windows GUI 没有可用标准错误句柄时也应记录。
+Windows OCR 工作进程按绝对路径加载随包的 `onnxruntime.dll`，检查 API 版本后再初始化识别引擎，不使用按 DLL 名称解析的静态导入。构建脚本另外生成不随包分发的测试 DLL，并通过 `GRABVAULT_OCR_TEST_RUNTIME` 运行版本冲突回归测试：其他搜索目录中的同名旧 DLL 不影响识别，组件缺失或 API 不兼容会返回结构化错误。
+
+Windows 托盘由 MyGo v0.11.1 统一管理：检查 `NIM_ADD` 返回值，失败后保持未注册状态，并在 `TaskbarCreated` 后重试所有非临时图标。应用不轮询、不自行注册第二份图标，也不根据空的 `Bounds` 判断注册失败。托盘在数据库加载之前创建；存储未就绪时只开放历史窗口和退出，其他菜单暂不可用。Windows 发布脚本执行上游 `TestTrayRefused` 验证失败状态；原生集成测试向本测试进程发送 `TaskbarCreated` 验证立即恢复及设置焦点，不重启 Explorer。文件日志优先写入，Windows GUI 没有可用标准错误句柄时也应记录。
 
 与官方 Python 处理流程对照仅用于开发，可在独立 Python 环境安装 `paddleocr==3.7.0` 和 `onnxruntime==1.32.0`，然后执行：
 

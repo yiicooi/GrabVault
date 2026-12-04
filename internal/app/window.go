@@ -66,19 +66,3 @@ func (a *App) show() {
 		a.historyView.Reload()
 	}
 }
-
-// Background recovery must not compete with the user's current window. Only
-// restore a missing taskbar entry, leaving settings, captures and focus alone.
-func (a *App) keepHistoryAccessible() {
-	if a.quitting || a.win == nil || a.capturer.Active() || a.preferences.Active() || a.win.IsVisible() || a.win.IsMinimized() {
-		return
-	}
-	a.idleEpoch++
-	if a.win.IsDestroyed() {
-		a.createHistoryWindow()
-	}
-	a.win.ShowInactive()
-	if a.store != nil {
-		a.historyView.Reload()
-	}
-}

@@ -30,8 +30,6 @@ type App struct {
 	screens       platform.ScreenCapturer
 	win, dispatch *mygo.Window
 	tray          *mygo.Tray
-	trayReady     bool
-	trayIcon      uintptr
 	settings      history.Settings
 	dir           string
 	monitor       *clipboard.Monitor
@@ -56,7 +54,7 @@ func DataDirectory() (string, error) {
 
 func Run() error {
 	mygo.App.SetName("GrabVault")
-	mygo.App.SetVersion("0.3.17")
+	mygo.App.SetVersion("0.3.18")
 	if !mygo.App.RequestSingleInstanceLock() {
 		return nil
 	}
@@ -89,6 +87,9 @@ func Run() error {
 		a.createHistoryWindow()
 		a.historyView.SetStatus("正在打开本地历史…")
 		a.show()
+		// The tray must exist even if opening history fails. Actions that
+		// require storage stay disabled until setupDesktop refreshes the menu.
+		a.buildTray()
 		a.task(func() {
 			dir, err := DataDirectory()
 			var store *history.Store
@@ -118,7 +119,7 @@ func Run() error {
 				a.initFeatures()
 				a.historyView.SetStatus("本地记录已开启")
 				a.setupDesktop()
-				log.Printf("startup: desktop initialized, tray_created=%t tray_registered=%t", a.tray != nil, a.trayReady)
+				log.Printf("startup: desktop initialized, tray_created=%t", a.tray != nil)
 				a.historyView.Reload()
 			})
 		})
