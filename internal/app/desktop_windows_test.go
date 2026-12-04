@@ -25,6 +25,7 @@ func TestMain(m *testing.M) {
 		a.initFeatures()
 		mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { a.quitting = true })
 		mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
+			a.releaseDesktopTray()
 			if a.monitor != nil {
 				a.monitor.Close()
 			}

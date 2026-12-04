@@ -12,6 +12,10 @@ import (
 )
 
 const trayID = "dev.grabvault.desktop.tray"
+const trayToolTip = "GrabVault · 本地剪贴板与截图"
+
+var probeTrayRegistration = nativeTrayRegistered
+var repairTrayRegistration = func(a *App) error { return a.registerNativeTray() }
 
 func (a *App) hasTray() bool { return a.tray != nil && a.trayReady }
 
@@ -71,7 +75,7 @@ func (a *App) buildTray() {
 		a.tray.SetMenu(menu)
 		return
 	}
-	tray, err := mygo.NewTray(mygo.TrayOptions{ID: trayID, Icon: branding.Icon(32), ToolTip: "GrabVault · 本地剪贴板与截图", Menu: menu})
+	tray, err := mygo.NewTray(mygo.TrayOptions{ID: trayID, Icon: branding.Icon(32), ToolTip: trayToolTip, Menu: menu})
 	if err != nil {
 		log.Printf("desktop: creating tray failed: %v", err)
 		a.notice("托盘不可用："+err.Error(), true)
@@ -83,7 +87,11 @@ func (a *App) buildTray() {
 		// MyGo defers NIM_ADD. Bounds flushes that add before the native
 		// registration check; an overflow icon need not have visible bounds.
 		tray.Bounds()
-		a.trayReady, err = nativeTrayRegistered()
+		a.trayReady, err = probeTrayRegistration()
+		if !a.trayReady {
+			err = repairTrayRegistration(a)
+			a.trayReady = err == nil
+		}
 		log.Printf("desktop: tray registration ready=%t error=%v", a.trayReady, err)
 	}
 }
@@ -99,3 +107,12 @@ func (a *App) togglePause() {
 }
 
 func (a *App) paused() bool { return a.monitor != nil && a.monitor.Paused() }
+
+func (a *App) releaseDesktopTray() {
+	if a.tray != nil {
+		a.tray.Destroy()
+		a.tray = nil
+	}
+	a.trayReady = false
+	a.releaseNativeTrayIcon()
+}

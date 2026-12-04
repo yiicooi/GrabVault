@@ -3,8 +3,10 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"testing"
+	"time"
 	"unsafe"
 
 	"github.com/egoist/mygo"
@@ -57,6 +59,59 @@ func TestWindowsTrayActivationRestoresHiddenAndMinimizedHistory(t *testing.T) {
 	}
 }
 
+func TestWindowsTrayFailureDoesNotStealSettingsOrOtherWindowFocus(t *testing.T) {
+	a := testApp
+	var previousProbe func() (bool, error)
+	var previousRepair func(*App) error
+	var other *mygo.Window
+	mygo.RunOnMain(func() {
+		a.show()
+		previousProbe = probeTrayRegistration
+		previousRepair = repairTrayRegistration
+		probeTrayRegistration = func() (bool, error) { return false, errors.New("simulated persistent tray failure") }
+		repairTrayRegistration = func(*App) error { return errors.New("simulated persistent tray registration failure") }
+		other = mygo.NewWindow(mygo.WindowOptions{Title: "GrabVault · 托盘失败焦点测试", Width: 300, Height: 200, Hidden: true})
+		a.preferences.Open()
+	})
+	defer mygo.RunOnMain(func() {
+		probeTrayRegistration = previousProbe
+		repairTrayRegistration = previousRepair
+		a.trayReady, _ = nativeTrayRegistered()
+		a.show()
+		if a.preferences.Visible() {
+			a.preferences.Window().Close()
+		}
+		other.Destroy()
+	})
+	waitWindows(t, func() bool { return a.preferences.Window().IsFocused() })
+	// Exercise multiple recovery attempts while settings owns focus.
+	for range 3 {
+		mygo.RunOnMain(a.checkTray)
+		time.Sleep(150 * time.Millisecond)
+		mygo.RunOnMain(func() {
+			if !a.preferences.Window().IsFocused() {
+				t.Error("background tray retry stole focus from settings")
+			}
+		})
+	}
+	mygo.RunOnMain(func() {
+		a.preferences.Window().Close()
+		other.Show()
+		other.Focus()
+	})
+	waitWindows(t, other.IsFocused)
+	mygo.RunOnMain(func() {
+		a.win.Hide()
+		a.checkTray()
+	})
+	time.Sleep(150 * time.Millisecond)
+	mygo.RunOnMain(func() {
+		if !other.IsFocused() || !a.win.IsVisible() {
+			t.Error("tray recovery failed to restore a taskbar entry without activation")
+		}
+	})
+}
+
 func TestWindowsTrayRecoversWhenShellLosesRegistration(t *testing.T) {
 	a := testApp
 	var previous *mygo.Tray
@@ -85,6 +140,6 @@ func TestWindowsTrayRecoversWhenShellLosesRegistration(t *testing.T) {
 	}
 	waitWindows(t, func() bool {
 		ready, _ := nativeTrayRegistered()
-		return ready && a.hasTray() && a.tray != previous
+		return ready && a.hasTray() && a.tray == previous
 	})
 }

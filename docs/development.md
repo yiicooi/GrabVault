@@ -92,7 +92,7 @@ Remove-Item Env:GRABVAULT_OCR_BUNDLE
 
 Windows 构建脚本自动执行该测试。普通 Go 测试不需要模型或 C++ 工具链，覆盖工作进程通信、取消、超时、资源损坏和界面逻辑。桌面集成测试中的 `TestWindowsOCR*` 使用替代引擎验证侧栏不创建新窗口、截图保持显示、取消和复制关闭。
 
-Windows OCR 工作进程按绝对路径加载随包的 `onnxruntime.dll`，检查 API 版本后再初始化识别引擎，不使用按 DLL 名称解析的静态导入。构建脚本另外生成不随包分发的测试 DLL，并通过 `GRABVAULT_OCR_TEST_RUNTIME` 运行版本冲突回归测试：其他搜索目录中的同名旧 DLL 不影响识别，组件缺失或 API 不兼容会返回结构化错误。Windows 托盘使用固定 ID，检查 Explorer 的实际注册状态，并在注册丢失后定时重建；原生回归测试主动删除本测试进程的图标验证恢复，不重启 Explorer。
+Windows OCR 工作进程按绝对路径加载随包的 `onnxruntime.dll`，检查 API 版本后再初始化识别引擎，不使用按 DLL 名称解析的静态导入。构建脚本另外生成不随包分发的测试 DLL，并通过 `GRABVAULT_OCR_TEST_RUNTIME` 运行版本冲突回归测试：其他搜索目录中的同名旧 DLL 不影响识别，组件缺失或 API 不兼容会返回结构化错误。Windows 托盘使用固定 ID，定时检查并通过原生接口补注册，不因探测失败而删除已有图标。后台恢复不抢焦点，设置或截图打开时不拉起主窗口；原生回归测试覆盖图标丢失和持续注册失败，不重启 Explorer。文件日志优先写入，Windows GUI 没有可用标准错误句柄时也应记录。
 
 与官方 Python 处理流程对照仅用于开发，可在独立 Python 环境安装 `paddleocr==3.7.0` 和 `onnxruntime==1.32.0`，然后执行：
 

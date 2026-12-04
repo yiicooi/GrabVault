@@ -13,11 +13,15 @@ func (a *App) createHistoryWindow() {
 		a.dispatch = win
 	}
 	win.OnBlur(func() {
-		if !a.quitting && a.hasTray() && !a.capturer.Active() && !a.preferences.Active() && win.IsVisible() && !win.IsMinimized() {
-			// Hiding removes the taskbar window and starts the same idle
-			// resource release as closing history to the tray.
+		// Let Windows complete its foreground transition before hiding the
+		// previous window. A synchronous Hide during activation can interrupt
+		// that transition, and a queued blur may already be stale by then.
+		win.Update(func() {
+			if win != a.win || win.IsDestroyed() || a.quitting || !a.hasTray() || a.capturer.Active() || a.preferences.Active() || !win.IsVisible() || win.IsMinimized() || win.IsFocused() {
+				return
+			}
 			win.Hide()
-		}
+		})
 	})
 	minimized := false
 	win.OnMinimize(func() { minimized = true })
@@ -58,6 +62,22 @@ func (a *App) show() {
 	a.win.Show()
 	a.win.Focus()
 	a.historyView.FocusSearch()
+	if a.store != nil {
+		a.historyView.Reload()
+	}
+}
+
+// Background recovery must not compete with the user's current window. Only
+// restore a missing taskbar entry, leaving settings, captures and focus alone.
+func (a *App) keepHistoryAccessible() {
+	if a.quitting || a.win == nil || a.capturer.Active() || a.preferences.Active() || a.win.IsVisible() || a.win.IsMinimized() {
+		return
+	}
+	a.idleEpoch++
+	if a.win.IsDestroyed() {
+		a.createHistoryWindow()
+	}
+	a.win.ShowInactive()
 	if a.store != nil {
 		a.historyView.Reload()
 	}

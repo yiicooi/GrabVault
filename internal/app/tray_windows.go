@@ -2,12 +2,15 @@ package app
 
 import (
 	"errors"
+	"fmt"
 	"hash/fnv"
 	"log"
 	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"grabvault/internal/branding"
 )
 
 // MyGo v0.10.0 owns the icon, menu and callbacks. Its backend ignores the
@@ -62,31 +65,72 @@ func nativeTrayRegistered() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	data := trayNotifyData{Wnd: owner, ID: nativeTrayNumber()}
+	data := trayNotifyData{Wnd: owner, ID: nativeTrayNumber(), Flags: 0x04} // NIF_TIP
 	data.Size = uint32(unsafe.Sizeof(data))
-	// NIM_MODIFY with no NIF flags changes nothing. Its return value reports
-	// whether Explorer knows the icon, including icons in the overflow area.
+	copy(data.Tip[:], windows.StringToUTF16(trayToolTip))
+	// Refresh the existing tooltip with NIM_MODIFY. Use an actual supported
+	// update rather than relying on Explorer accepting an empty flag mask.
 	ok, _, _ := shellNotifyIcon.Call(1, uintptr(unsafe.Pointer(&data)))
-	return ok != 0, nil
+	if ok == 0 {
+		return false, fmt.Errorf("Shell_NotifyIconW(NIM_MODIFY) 返回 FALSE: hwnd=0x%x id=%d size=%d", owner, data.ID, data.Size)
+	}
+	return true, nil
+}
+
+// Use the legacy callback protocol expected by MyGo with MESSAGE/ICON/TIP
+// flags. Preserve the owner and ID so its menu and click handlers keep working.
+func (a *App) registerNativeTray() error {
+	owner, err := nativeTrayOwner()
+	if err != nil {
+		return err
+	}
+	if a.trayIcon == 0 {
+		png := branding.Icon(32)
+		icon, _, callErr := trayUser.NewProc("CreateIconFromResourceEx").Call(uintptr(unsafe.Pointer(&png[0])), uintptr(len(png)), 1, 0x00030000, 32, 32, 0)
+		if icon == 0 {
+			return fmt.Errorf("创建托盘图标失败：%v", callErr)
+		}
+		a.trayIcon = icon
+	}
+	data := trayNotifyData{Wnd: owner, ID: nativeTrayNumber(), Flags: 0x01 | 0x02 | 0x04, CallbackMessage: 0x8003, Icon: a.trayIcon}
+	data.Size = uint32(unsafe.Sizeof(data))
+	copy(data.Tip[:], windows.StringToUTF16(trayToolTip))
+	// Do not delete a potentially valid icon because a probe failed.
+	if ok, _, _ := shellNotifyIcon.Call(1, uintptr(unsafe.Pointer(&data))); ok != 0 {
+		log.Printf("desktop: native tray update succeeded: hwnd=0x%x id=%d", owner, data.ID)
+		return nil
+	}
+	if ok, _, _ := shellNotifyIcon.Call(0, uintptr(unsafe.Pointer(&data))); ok == 0 {
+		return fmt.Errorf("Shell_NotifyIconW(NIM_ADD) 返回 FALSE: hwnd=0x%x id=%d size=%d", owner, data.ID, data.Size)
+	}
+	log.Printf("desktop: native tray registration succeeded: hwnd=0x%x id=%d", owner, data.ID)
+	return nil
+}
+
+func (a *App) releaseNativeTrayIcon() {
+	if a.trayIcon != 0 {
+		trayUser.NewProc("DestroyIcon").Call(a.trayIcon)
+		a.trayIcon = 0
+	}
 }
 
 func (a *App) checkTray() {
 	if a.quitting || a.tray == nil {
 		return
 	}
-	ready, err := nativeTrayRegistered()
+	ready, err := probeTrayRegistration()
 	if ready {
 		a.trayReady = true
 		return
 	}
-	log.Printf("desktop: tray missing from Explorer; recreating: %v", err)
-	a.trayReady = false
-	a.tray.Destroy()
-	a.tray = nil
-	a.buildTray()
+	log.Printf("desktop: tray probe failed; retrying registration: %v", err)
+	err = repairTrayRegistration(a)
+	a.trayReady = err == nil
+	if err != nil {
+		log.Printf("desktop: native tray registration failed: %v", err)
+	}
 	if !a.hasTray() {
-		// Keep a taskbar entry while the notification area is unavailable.
-		a.show()
+		a.keepHistoryAccessible()
 	}
 }
 

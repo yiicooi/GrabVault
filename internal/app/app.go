@@ -31,6 +31,7 @@ type App struct {
 	win, dispatch *mygo.Window
 	tray          *mygo.Tray
 	trayReady     bool
+	trayIcon      uintptr
 	settings      history.Settings
 	dir           string
 	monitor       *clipboard.Monitor
@@ -55,7 +56,7 @@ func DataDirectory() (string, error) {
 
 func Run() error {
 	mygo.App.SetName("GrabVault")
-	mygo.App.SetVersion("0.3.16")
+	mygo.App.SetVersion("0.3.17")
 	if !mygo.App.RequestSingleInstanceLock() {
 		return nil
 	}
@@ -79,6 +80,7 @@ func Run() error {
 	mygo.App.OnQuitCanceled(func() { a.quitting = false })
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
 		cancel()
+		a.releaseDesktopTray()
 		if a.monitor != nil {
 			a.monitor.Close()
 		}

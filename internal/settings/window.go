@@ -27,6 +27,10 @@ func (a *Controller) Open() {
 	a.startup = mygo.App.OpenAtLogin()
 	a.win = mygo.NewWindow(mygo.WindowOptions{Title: "GrabVault · 设置", Width: 580, Height: 700, MinWidth: 520, MinHeight: 570, Content: ui.View(a.view)})
 	a.win.OnClosed(a.config.Closed)
+	// Finish showing while opening is still true, so the main window's blur
+	// handler sees the settings transition and does not compete for focus.
+	a.win.Show()
+	a.win.Focus()
 }
 
 func retentionMonths(s history.Settings) string { return strconv.Itoa(s.KeepMonths) }

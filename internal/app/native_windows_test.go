@@ -150,8 +150,11 @@ func TestWindowsHistoryRemainsAccessibleBeforeTrayStartup(t *testing.T) {
 	})
 	defer mygo.RunOnMain(func() {
 		a.tray = tray
-		other.Destroy()
+		// Restore the application's foreground window before destroying the
+		// temporary foreground owner; otherwise Windows may activate another
+		// process and deny the next test's foreground request.
 		a.show()
+		other.Destroy()
 	})
 	waitWindows(t, a.win.IsFocused)
 	mygo.RunOnMain(func() { other.Show(); other.Focus() })
@@ -181,11 +184,11 @@ func TestWindowsSettingsKeepsHistoryVisible(t *testing.T) {
 		a.show()
 	})
 	defer mygo.RunOnMain(func() {
+		a.show()
 		if win := a.preferences.Window(); win != nil && !win.IsDestroyed() {
 			win.Close()
 		}
 		other.Destroy()
-		a.show()
 	})
 	waitWindows(t, a.win.IsFocused)
 	mygo.RunOnMain(a.preferences.Open)

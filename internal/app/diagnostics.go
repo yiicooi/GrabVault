@@ -14,7 +14,10 @@ func startDiagnostics() func() {
 	if err != nil {
 		return func() {}
 	}
-	dir = filepath.Join(dir, "logs")
+	return startDiagnosticsIn(filepath.Join(dir, "logs"))
+}
+
+func startDiagnosticsIn(dir string) func() {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return func() {}
 	}
@@ -29,7 +32,9 @@ func startDiagnostics() func() {
 		return func() {}
 	}
 	previous := log.Writer()
-	log.SetOutput(io.MultiWriter(previous, f))
+	// A GUI process launched by Explorer may have no valid stderr handle.
+	// MultiWriter stops at the first error, so persist the record first.
+	log.SetOutput(io.MultiWriter(f, previous))
 	return func() {
 		log.SetOutput(previous)
 		_ = f.Close()
