@@ -16,7 +16,7 @@ concurrency:
 jobs:
   release:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: write
     steps:
@@ -70,7 +70,7 @@ jobs:
               "Windows x64 release.",
               "",
               "- GrabVault-Setup-x64.exe: installer.",
-              "- GrabVault-Portable-x64.zip: extract and run GrabVault.exe; keep Sqlitecore.dll beside it.",
+              "- GrabVault-Portable-x64.zip: extract the complete folder and run GrabVault.exe; keep Sqlitecore.dll and the ocr directory beside it.",
               "- SHA256SUMS.txt: checksums for both downloads.",
               "",
               "Quit GrabVault from the tray before upgrading."

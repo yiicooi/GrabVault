@@ -4,6 +4,7 @@ if ($SkipInstaller -and $PrepareRelease) {
     throw "Release preparation requires both the installer and the portable package"
 }
 $previousGoFlags = $env:GOFLAGS
+$previousOCRBundle = $env:GRABVAULT_OCR_BUNDLE
 $env:GOFLAGS = ("$previousGoFlags -buildvcs=false").Trim()
 Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
@@ -11,6 +12,12 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
     go vet ./...
     if ($LASTEXITCODE -ne 0) { throw "Static checks failed" }
+    & ./scripts/build-ocr.ps1
+    $env:GRABVAULT_OCR_BUNDLE = (Resolve-Path "resources/windows-amd64/ocr").Path
+    try {
+        go test ./internal/ocr -run '^TestNative' -count=1 -timeout 120s
+        if ($LASTEXITCODE -ne 0) { throw "Native OCR smoke tests failed" }
+    } finally { $env:GRABVAULT_OCR_BUNDLE = $previousOCRBundle }
     $buildArgs = @("tool", "mygo", "build", "-platform", "windows/amd64")
     if ($SkipInstaller) { $buildArgs += "-skip-installer" }
     & go @buildArgs

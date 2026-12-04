@@ -61,7 +61,7 @@ func (s *selection) view(c *ui.Context, index int) {
 				}
 				labelY = max(r.Y+8, min(r.Y+r.H-36, labelY))
 				if s.selected && !s.dragging {
-					actions := overlayToolbarRect(selectionRect(fit, area), r.W, r.H)
+					actions, _ := overlayPanelRects(selectionRect(fit, area), r.W, r.H, s.edit != nil && s.edit.ocr != nil)
 					actions.X, actions.Y = actions.X+r.X, actions.Y+r.Y
 					if labelX < actions.X+actions.W && labelX+labelW > actions.X && labelY < actions.Y+actions.H && labelY+28 > actions.Y {
 						labelY = actions.Y + actions.H + 8

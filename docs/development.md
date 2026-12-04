@@ -65,7 +65,40 @@ MyGo 在 Windows 上按需下载 NSIS。仅生成便携版时可运行：
 ./scripts/build-windows.ps1 -SkipInstaller
 ```
 
-便携版需保留 `GrabVault.exe` 与 `Sqlitecore.dll` 在同一目录。程序数据位于用户的 `%LOCALAPPDATA%\GrabVault\`，不在构建目录中。
+便携版需保留 `GrabVault.exe`、`Sqlitecore.dll` 和完整 `ocr` 目录在同一目录。程序数据位于用户的 `%LOCALAPPDATA%\GrabVault\`，不在构建目录中。
+
+### 构建本地 OCR
+
+Windows 发布构建另需 Visual Studio 的“使用 C++ 的桌面开发”x64 工具链（包含可再发行文件）和 CMake 3.24+。可使用 Visual Studio 附带的 CMake。构建脚本先准备 OCR，再调用 MyGo，使安装包与便携包均包含它。
+
+```powershell
+./scripts/build-ocr.ps1
+go tool mygo dev
+```
+
+首次构建下载约 300 MB 的依赖；后续复用 `build/ocr-deps/` 缓存并检查 SHA-256。模型、字典、ONNX Runtime 1.32.0、OpenCV 4.12.0、Clipper2 1.5.4 的来源和摘要固定在 `cmd/ocr-assets/dependencies.json`。模型来自官方 PaddlePaddle PP-OCRv6 small ONNX 仓库，字典与模型配套；不使用 RapidOCR。
+
+生成的 `resources/windows-amd64/ocr/` 不提交 Git。它包含原生工作进程、检测/识别模型、字典、运行库、许可及 `manifest.json`；MyGo 自动将此平台目录合并到 Windows 发布包。便携包生成前和每次识别前均校验清单，缺失或损坏时报告错误，不在运行时下载。Go 主程序仍可用 `CGO_ENABLED=0` 构建；仅开发和 CI 需要 C++ 工具链。
+
+OCR 使用 CPU，检测最长边上限 2048 像素，识别行高 48 像素；检测阈值 0.2、框阈值 0.45、扩张系数 1.4，识别宽度上限 3200。模型线程上限 4，每个任务独立进程，整体超时 30 秒。大图会在检测阶段缩放，原始选区和截图导出分辨率不变。
+
+真实模型冒烟测试使用合成图片，不读取桌面或系统剪贴板：
+
+```powershell
+$env:GRABVAULT_OCR_BUNDLE = (Resolve-Path resources/windows-amd64/ocr).Path
+go test ./internal/ocr -run '^TestNative' -count=1 -v
+Remove-Item Env:GRABVAULT_OCR_BUNDLE
+```
+
+Windows 构建脚本自动执行该测试。普通 Go 测试不需要模型或 C++ 工具链，覆盖工作进程通信、取消、超时、资源损坏和界面逻辑。桌面集成测试中的 `TestWindowsOCR*` 使用替代引擎验证侧栏不创建新窗口、截图保持显示、取消和复制关闭。
+
+与官方 Python 处理流程对照仅用于开发，可在独立 Python 环境安装 `paddleocr==3.7.0` 和 `onnxruntime==1.32.0`，然后执行：
+
+```sh
+python native/ocr/verify.py resources/windows-amd64/ocr
+```
+
+脚本复用官方 PaddleX 的预处理、DB 后处理、排序、裁剪及 CTC 解码，使用同一份本地 ONNX 模型；不下载模型。报告写入 `build/ocr-verification.json`。非 Windows 可使用 `go run ./cmd/ocr-assets -platform linux/amd64 -out build/ocr-linux` 准备验证依赖，再通过 CMake 构建相同工作进程；该验证方式不代表 Linux 截图功能已实现。
 
 ## 发布到 GitHub Releases
 

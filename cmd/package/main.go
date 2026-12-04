@@ -3,6 +3,7 @@ package main
 
 import (
 	"archive/zip"
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -14,6 +15,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"grabvault/internal/ocr"
 )
 
 func main() {
@@ -53,6 +56,9 @@ func pack(dir string) error {
 	version, err := projectVersion()
 	if err != nil {
 		return err
+	}
+	if err := ocr.VerifyBundle(context.Background(), filepath.Join(dir, "ocr")); err != nil {
+		return fmt.Errorf("OCR 发布资源不完整：%w", err)
 	}
 	for _, name := range []string{"GrabVault.exe", "Sqlitecore.dll", "THIRD_PARTY_NOTICES.md", "licenses/mygo.txt"} {
 		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {

@@ -10,7 +10,7 @@
 
 **本地存储 · Go + MyGo 原生界面**
 
-[Windows 下载](#windows-下载与快速开始) · [使用指南](docs/usage.md) · [开发与构建](docs/development.md) · [模块结构](docs/architecture.md)
+[使用指南](docs/usage.md) · [开发与构建](docs/development.md) · [模块结构](docs/architecture.md)
 
 ## 平台支持
 
@@ -36,22 +36,19 @@ Linux 的剪贴板监听、托盘和全局快捷键受桌面环境影响。当�
 - **内容管理**：收藏、置顶和备注；按月份预览并确认清理，保留有保护标记的记录。
 - **截图与标注**：区域或全屏截图，支持多显示器选择、选区移动与缩放，以及矩形、箭头、文字和马赛克。
 - **透明文字编辑**：直接在截图上输入中文和多行文字，拖动手柄调整位置，支持撤销、重做和 PNG 导出。
+- **本地文字识别**：Windows x64 截图工具栏支持“提取文字”，在截图右侧栏离线识别、编辑和复制中英文；识别原始选区，忽略包括马赛克在内的标注。
 - **托盘常驻**：通过快捷键唤起，主界面隐藏后继续记录；设置窗口打开期间主界面保持显示。
 
-## Windows 下载与快速开始
+## 安装与快速开始
 
 以下安装与截图步骤适用于当前 Windows x64 发布包：
 
-| 包类型 | 下载最新版本 | 使用方式 |
-| --- | --- | --- |
-| 安装版 | [下载 EXE 安装包](https://github.com/yiicooi/GrabVault/releases/latest/download/GrabVault-Setup-x64.exe) | 运行下载的安装程序，按提示安装 |
-| 便携版 | [下载 ZIP 便携包](https://github.com/yiicooi/GrabVault/releases/latest/download/GrabVault-Portable-x64.zip) | 解压后运行 `GrabVault.exe`，保留同目录的 `Sqlitecore.dll` |
+| 包类型 | 使用方式 |
+| --- | --- |
+| 安装版 | 运行 `grabvault-setup-<版本>-amd64.exe`，按提示安装 |
+| 便携版 | 解压 `grabvault-portable-<版本>-amd64.zip`，运行其中的 `GrabVault.exe`；保留同目录的 `Sqlitecore.dll` 和完整 `ocr` 目录 |
 
-[所有发布版本](https://github.com/yiicooi/GrabVault/releases) · [SHA-256 校验文件](https://github.com/yiicooi/GrabVault/releases/latest/download/SHA256SUMS.txt)
-
-首次 Release 发布并上传附件后，下载链接生效。
-
-发布包通过 GitHub Releases 提供，不随源码提交。只有源码时，请按 [开发与构建](docs/development.md) 生成应用。
+发布包由构建流程单独生成，不随源码提交。只有源码时，请按 [开发与构建](docs/development.md) 生成应用。
 
 1. 启动 GrabVault，复制一段文字或图片。
 2. 按 `Ctrl+Shift+V` 打开历史，双击记录，再到目标应用按 `Ctrl+V` 粘贴。
@@ -88,6 +85,8 @@ go tool mygo dev
 ```
 
 在 Windows PowerShell 中执行 `./scripts/build-windows.ps1`，可运行测试、静态检查并生成发布包。交叉编译、图标生成和测试说明见 [开发与构建](docs/development.md)。
+
+构建 OCR 工作进程另需 Visual Studio C++ x64 工具链和 CMake 3.24+。构建时下载并校验模型、运行库及图像处理依赖；发布包运行时无需 Python、联网或另行下载模型。
 
 ## 更多文档
 

@@ -77,7 +77,7 @@ func overlayToolbarRect(cut ui.Rect, w, h float32) ui.Rect {
 	if width < 760 {
 		height = 110
 	}
-	if width < 440 {
+	if width < 490 {
 		height = 148
 	}
 	if width < 250 {
@@ -92,6 +92,35 @@ func overlayToolbarRect(cut ui.Rect, w, h float32) ui.Rect {
 	return ui.Rect{X: x, Y: max(8, min(h-height-8, y)), W: width, H: height}
 }
 
+// Keep the frozen image's coordinates unchanged. Prefer the space immediately
+// to the right of the selection; at the screen edge the panel docks on-screen.
+func ocrSidebarRect(cut ui.Rect, w, h float32) ui.Rect {
+	width, height := min(float32(360), w-16), min(float32(520), h-16)
+	x := max(8, min(w-width-8, cut.X+cut.W+12))
+	y := max(8, min(h-height-8, cut.Y))
+	return ui.Rect{X: x, Y: y, W: width, H: height}
+}
+
+func overlayPanelRects(cut ui.Rect, w, h float32, withOCR bool) (tools, sidebar ui.Rect) {
+	tools = overlayToolbarRect(cut, w, h)
+	if !withOCR {
+		return
+	}
+	sidebar = ocrSidebarRect(cut, w, h)
+	if sidebar.X >= 220 {
+		tools = overlayToolbarRect(cut, sidebar.X-8, h)
+		return
+	}
+	// On narrow displays stack the two panels rather than cover the toolbar.
+	above, below := tools.Y-16, h-tools.Y-tools.H-16
+	if above >= below {
+		sidebar.Y, sidebar.H = 8, max(1, min(sidebar.H, above))
+	} else {
+		sidebar.Y, sidebar.H = tools.Y+tools.H+8, max(1, min(sidebar.H, below))
+	}
+	return
+}
+
 func (s *selection) overlayControls(c *ui.Context, index int) {
 	if s.closed || !s.selected || s.dragging || s.active != index {
 		return
@@ -102,12 +131,17 @@ func (s *selection) overlayControls(c *ui.Context, index int) {
 	}
 	w, h := c.Size()
 	fit := annotate.FitImage(float64(w), float64(h), e.doc.Base.Bounds().Dx(), e.doc.Base.Bounds().Dy())
-	r := overlayToolbarRect(selectionRect(fit, s.area()), w, h)
+	session := e.ocr
+	r, sidebar := overlayPanelRects(selectionRect(fit, s.area()), w, h, session != nil)
 	ui.Column(c.Key("capture-tools")).Label("截图工具栏").Absolute().Left(r.X).Top(r.Y).Size(r.W, r.H).Padding(6).Background(c.Theme().Surface).Border(1, c.Theme().Border).Radius(10).Cursor(ui.CursorDefault).Children(func() {
 		ui.Scroll(c).Fill().MinHeight(0).Children(func() {
 			ui.Column(c).FillWidth().Gap(4).Children(func() { s.overlayTools(c, e, r.W) })
 		})
 	})
+	if !e.closed && session != nil && e.ocr == session {
+		r := sidebar
+		ui.Box(c.Key("ocr-sidebar")).Label("文字识别侧栏").Absolute().Left(r.X).Top(r.Y).Size(r.W, r.H).Background(c.Theme().Surface).Border(1, c.Theme().Border).Radius(10).Cursor(ui.CursorDefault).Children(func() { session.sidebar(c, r.W-2, r.H-2) })
+	}
 }
 
 func (s *selection) overlayTools(c *ui.Context, e *Editor, width float32) {
@@ -154,6 +188,9 @@ func (s *selection) overlayTools(c *ui.Context, e *Editor, width float32) {
 		}
 	}
 	outputs := func() {
+		if button(ocrIcon, "提取文字", e.ocr != nil, false).Clicked() {
+			e.extractText()
+		}
 		if button(saveIcon, "另存 PNG", false, false).Clicked() {
 			e.export(true)
 		}
@@ -165,7 +202,7 @@ func (s *selection) overlayTools(c *ui.Context, e *Editor, width float32) {
 		}
 	}
 	row := func(fn func()) { ui.Row(c).FillWidth().Height(buttonSize).Gap(4).AlignItems(ui.Center).Children(fn) }
-	if width >= 440 {
+	if width >= 490 {
 		row(func() {
 			tools()
 			if width >= 760 {

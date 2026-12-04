@@ -10,6 +10,7 @@ import (
 
 	"grabvault/internal/annotate"
 	"grabvault/internal/history"
+	"grabvault/internal/ocr"
 	"grabvault/internal/platform"
 )
 
@@ -28,6 +29,7 @@ type Config struct {
 	Store             HistoryRecorder
 	Clipboard         ClipboardWriter
 	Screens           platform.ScreenCapturer
+	OCR               ocr.Recognizer
 	Settings          func() history.Settings
 	Paused            func() bool
 	Quitting          func() bool
@@ -117,6 +119,9 @@ func (c *Controller) DisplaysChanged() {
 	}
 }
 func (c *Controller) Lock() {
+	if c.editor != nil && c.editor.ocr != nil {
+		c.editor.ocr.back()
+	}
 	if c.editor != nil && c.editor.win != nil {
 		c.editor.win.Hide()
 	}

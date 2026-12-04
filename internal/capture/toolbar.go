@@ -79,6 +79,9 @@ func (e *Editor) toolbar(c *ui.Context, compact bool) {
 				e.undo(true)
 			}
 			ui.Spacer(c)
+			if e.toolButton(c.Key("ocr"), ocrIcon, "提取文字", e.ocr != nil, false).Clicked() {
+				e.extractText()
+			}
 			if e.toolButton(c.Key("save"), saveIcon, "另存 PNG", false, false).Clicked() {
 				e.export(true)
 			}

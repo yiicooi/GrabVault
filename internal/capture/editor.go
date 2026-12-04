@@ -38,6 +38,7 @@ type Editor struct {
 	message       string
 	returnWindows []*mygo.Window
 	closed        bool
+	ocr           *ocrSession
 }
 
 func (a *Controller) openEditor(im image.Image, area image.Rectangle, restore []*mygo.Window) {
@@ -74,6 +75,10 @@ func (a *Controller) newEditor(doc *annotate.Document) *Editor {
 
 func (e *Editor) release() {
 	e.closed = true
+	if e.ocr != nil {
+		e.ocr.dispose()
+		e.ocr = nil
+	}
 	e.version++
 	if e.host.editor == e {
 		e.host.editor = nil

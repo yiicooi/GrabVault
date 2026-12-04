@@ -1,17 +1,21 @@
 package app
 
 import (
+	"path/filepath"
+
 	"github.com/egoist/mygo"
 
 	"grabvault/internal/capture"
 	"grabvault/internal/history"
 	"grabvault/internal/historyui"
+	"grabvault/internal/ocr"
 	"grabvault/internal/settings"
 )
 
 // Feature state lives in its controller. The shell connects user actions and
 // results without allowing feature packages to depend on each other.
 func (a *App) initFeatures() {
+	resources, _ := mygo.App.Path(mygo.PathResources)
 	current := func() history.Settings { return a.settings }
 	active := func() bool { return a.capturer != nil && a.capturer.Active() }
 	a.historyView = historyui.New(historyui.Config{
@@ -42,6 +46,7 @@ func (a *App) initFeatures() {
 	})
 	a.capturer = capture.New(capture.Config{
 		Context: a.ctx, Store: a.store, Clipboard: a.source, Screens: a.screens,
+		OCR:      ocr.New(filepath.Join(resources, "ocr")),
 		Settings: current, Paused: a.paused, Quitting: func() bool { return a.quitting },
 		Windows: func() []*mygo.Window { return []*mygo.Window{a.win, a.preferences.Window()} },
 		Task:    a.task, Update: a.update, Report: a.report, Notice: a.notice,

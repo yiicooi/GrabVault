@@ -1,0 +1,9 @@
+[
+  {"name":"det.onnx","url":"https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx/resolve/28fe5895c24fd108c19eb3e8479f4ab385fbfc62/inference.onnx","sha256":"d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e"},
+  {"name":"rec.onnx","url":"https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/resolve/b8f84f0b80c529de40b4fbb3544b84fa7233a513/inference.onnx","sha256":"5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634"},
+  {"name":"keys.txt","url":"https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/5cf92330404ea5860077b488557bdce2268e980e/ppocr/utils/dict/ppocrv6_dict.txt","sha256":"b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d"},
+  {"name":"LICENSE-PaddleOCR.txt","url":"https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/5cf92330404ea5860077b488557bdce2268e980e/LICENSE","sha256":"3840c5c0c61c294264d2dd77b8777be6ddd90121ef4e0e64abcd22edea581d6e"},
+  {"name":"ort.nupkg","url":"https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.32.0/microsoft.ml.onnxruntime.1.32.0.nupkg","sha256":"a9150bc2992cbbb6722070da9910e1ffa989a8bfc67bdd5bb8e745ca755641db"},
+  {"name":"opencv.tar.gz","url":"https://codeload.github.com/opencv/opencv/tar.gz/refs/tags/4.12.0","sha256":"44c106d5bb47efec04e531fd93008b3fcd1d27138985c5baf4eafac0e1ec9e9d"},
+  {"name":"clipper.tar.gz","url":"https://codeload.github.com/AngusJohnson/Clipper2/tar.gz/refs/tags/Clipper2_1.5.4","sha256":"9d8a35a29d04cd1b7b45f542c0ba48015feece1210036ea9e4efaad3140af4b0"}
+]

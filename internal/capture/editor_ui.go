@@ -58,22 +58,31 @@ func (e *Editor) view(c *ui.Context) {
 	}
 	w, h := c.Size()
 	canvasW, canvasH := max(1, w-16), max(1, h-float32(editorChrome(w)))
+	sidebarW := min(float32(360), max(float32(180), (w-24)*0.45))
+	if e.ocr != nil {
+		canvasW = max(1, w-24-sidebarW)
+	}
 	fit := annotate.FitImage(float64(canvasW), float64(canvasH), e.doc.Base.Bounds().Dx(), e.doc.Base.Bounds().Dy())
 	ui.Column(c).Fill().Padding(8).Gap(6).Background(c.Theme().Background).Children(func() {
-		ui.Box(c.Key("canvas")).Label("截图画布").Grow(1).FillWidth().MinHeight(0).Focusable().Cursor(ui.CursorCrosshair).Bind(&e.canvas).Draw(func(p *ui.Painter, r ui.Rect) {
-			f := annotate.FitImage(float64(r.W), float64(r.H), e.doc.Base.Bounds().Dx(), e.doc.Base.Bounds().Dy())
-			area := ui.Rect{X: r.X + float32(f.X), Y: r.Y + float32(f.Y), W: float32(f.W), H: float32(f.H)}
-			p.Image(e.bitmap, area, ui.FillBox)
-			p.Stroke(area, ui.RGB(55, 132, 255), 0, 1)
-		}).HandleInput(func(ev ui.InputEvent) bool {
-			if e.busy {
-				return false
+		ui.Row(c).Grow(1).FillWidth().MinHeight(0).Gap(8).Children(func() {
+			ui.Box(c.Key("canvas")).Label("截图画布").Grow(1).FillHeight().MinWidth(0).MinHeight(0).Focusable().Cursor(ui.CursorCrosshair).Bind(&e.canvas).Draw(func(p *ui.Painter, r ui.Rect) {
+				f := annotate.FitImage(float64(r.W), float64(r.H), e.doc.Base.Bounds().Dx(), e.doc.Base.Bounds().Dy())
+				area := ui.Rect{X: r.X + float32(f.X), Y: r.Y + float32(f.Y), W: float32(f.W), H: float32(f.H)}
+				p.Image(e.bitmap, area, ui.FillBox)
+				p.Stroke(area, ui.RGB(55, 132, 255), 0, 1)
+			}).HandleInput(func(ev ui.InputEvent) bool {
+				if e.busy {
+					return false
+				}
+				bounds := e.canvas.Bounds(c)
+				f := annotate.FitImage(float64(bounds.W), float64(bounds.H), e.doc.Base.Bounds().Dx(), e.doc.Base.Bounds().Dy())
+				p, inside := f.Pixel(float64(ev.X), float64(ev.Y))
+				return e.pointer(ev, p, inside)
+			}).Children(func() { e.inlineText(c, fit, canvasW, canvasH) })
+			if session := e.ocr; session != nil {
+				ui.Box(c.Key("ocr-sidebar")).Label("文字识别侧栏").Width(sidebarW).Shrink(0).FillHeight().MinHeight(0).Background(c.Theme().Surface).Border(1, c.Theme().Border).Radius(10).Children(func() { session.sidebar(c, sidebarW-2, canvasH-2) })
 			}
-			bounds := e.canvas.Bounds(c)
-			f := annotate.FitImage(float64(bounds.W), float64(bounds.H), e.doc.Base.Bounds().Dx(), e.doc.Base.Bounds().Dy())
-			p, inside := f.Pixel(float64(ev.X), float64(ev.Y))
-			return e.pointer(ev, p, inside)
-		}).Children(func() { e.inlineText(c, fit, canvasW, canvasH) })
+		})
 		e.toolbar(c, w < 680)
 		ui.Row(c).FillWidth().Height(18).Shrink(0).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, e.message).Tooltip(e.message).FontSize(11).MaxLines(1).TextColor(c.Theme().TextMuted).Grow(1)
@@ -127,6 +136,10 @@ func (e *Editor) pointer(ev ui.InputEvent, p image.Point, inside bool) bool {
 
 func (e *Editor) shortcuts(c *ui.Context) {
 	if e.closed {
+		return
+	}
+	if e.ocr != nil && c.Shortcut(0, ui.KeyEscape) {
+		e.ocr.back()
 		return
 	}
 	if !c.FocusTakesText() && !e.busy {

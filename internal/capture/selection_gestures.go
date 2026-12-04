@@ -174,6 +174,9 @@ func (s *selection) endDrag(p image.Point, canceled bool) {
 	s.dragging = false
 	if s.selected {
 		s.ensureEditor(s.active)
+		if s.edit != nil && s.edit.ocr != nil {
+			s.edit.ocr.regionChanged()
+		}
 	}
 	s.cursor = ui.CursorCrosshair
 	if s.selected && !canceled {

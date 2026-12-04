@@ -5,6 +5,7 @@
 /.cache/
 /.gocache/
 /.gomodcache/
+/resources/windows-amd64/ocr/
 
 # Compiled programs, libraries and debug files
 /GrabVault
