@@ -55,7 +55,7 @@ func DataDirectory() (string, error) {
 
 func Run() error {
 	mygo.App.SetName("GrabVault")
-	mygo.App.SetVersion("0.3.15")
+	mygo.App.SetVersion("0.3.16")
 	if !mygo.App.RequestSingleInstanceLock() {
 		return nil
 	}
