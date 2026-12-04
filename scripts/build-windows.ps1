@@ -12,6 +12,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
     go vet ./...
     if ($LASTEXITCODE -ne 0) { throw "Static checks failed" }
+    & ./scripts/test-windows-runtime.ps1
     & ./scripts/build-ocr.ps1
     $env:GRABVAULT_OCR_BUNDLE = (Resolve-Path "resources/windows-amd64/ocr").Path
     try {

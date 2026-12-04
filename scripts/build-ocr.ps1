@@ -1,5 +1,6 @@
 param([string]$OutputDirectory = "resources/windows-amd64/ocr")
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "windows-runtime.ps1")
 Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
     # Build tools are needed by developers/CI only. End users receive the
@@ -33,12 +34,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "OCR worker build failed" }
     & $cmakePath --install build/ocr-native-windows --config Release --component Unspecified
     if ($LASTEXITCODE -ne 0) { throw "OCR worker installation failed" }
-    $crtRoot = Get-ChildItem -LiteralPath (Join-Path $vsRoot "VC/Redist/MSVC") -Directory |
-        Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
-    if (-not $crtRoot) { throw "Visual Studio VC runtime redistribution files are missing" }
-    $crt = Get-ChildItem -LiteralPath (Join-Path $crtRoot.FullName "x64") -Directory -Filter 'Microsoft.VC*.CRT' |
-        Select-Object -First 1
-    if (-not $crt) { throw "The x64 VC runtime redistribution directory is missing" }
+    $crt = Get-VisualCppRuntimeDirectory -RedistRoot (Join-Path $vsRoot "VC/Redist/MSVC")
+    if (-not $crt) { throw "A complete x64 VC runtime redistribution directory is missing" }
     Get-ChildItem -LiteralPath $crt.FullName -Filter '*.dll' | Copy-Item -Destination $ocrOutput -Force
     foreach ($name in @("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")) {
         if (-not (Test-Path -LiteralPath (Join-Path $ocrOutput $name))) { throw "Missing OCR runtime: $name" }
