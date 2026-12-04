@@ -11,6 +11,11 @@ const idleReleaseDelay = 2 * time.Second
 // device. The tray, shortcuts and clipboard monitor outlive the surface. The
 // small delay avoids rebuilding it for quick tray clicks or capture restores.
 func (a *App) scheduleIdleRelease() {
+	// Until desktop startup succeeds, this window is the only way back into
+	// the app. In particular, the installer can take focus during first launch.
+	if a.tray == nil {
+		return
+	}
 	a.idleEpoch++
 	epoch := a.idleEpoch
 	a.task(func() {
@@ -22,7 +27,7 @@ func (a *App) scheduleIdleRelease() {
 		case <-timer.C:
 		}
 		a.update(func() {
-			if epoch != a.idleEpoch || a.quitting || a.capturer.Active() || a.preferences.Busy() || a.win == nil || a.win.IsVisible() {
+			if epoch != a.idleEpoch || a.quitting || a.tray == nil || a.capturer.Active() || a.preferences.Busy() || a.win == nil || a.win.IsVisible() {
 				return
 			}
 			if a.preferences.Active() {

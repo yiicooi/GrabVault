@@ -139,6 +139,40 @@ func TestWindowsBlurHidesToTrayAndReopenClearsFilters(t *testing.T) {
 	}
 }
 
+func TestWindowsHistoryRemainsAccessibleBeforeTrayStartup(t *testing.T) {
+	a := testApp
+	var tray *mygo.Tray
+	var other *mygo.Window
+	mygo.RunOnMain(func() {
+		a.show()
+		tray, a.tray = a.tray, nil
+		other = mygo.NewWindow(mygo.WindowOptions{Title: "GrabVault · 安装后启动焦点测试", Width: 300, Height: 200, Hidden: true})
+	})
+	defer mygo.RunOnMain(func() {
+		a.tray = tray
+		other.Destroy()
+		a.show()
+	})
+	waitWindows(t, a.win.IsFocused)
+	mygo.RunOnMain(func() { other.Show(); other.Focus() })
+	waitWindows(t, other.IsFocused)
+	time.Sleep(idleReleaseDelay + 200*time.Millisecond)
+	mygo.RunOnMain(func() {
+		if !a.win.IsVisible() || a.win.IsDestroyed() {
+			t.Error("history disappeared before a tray was available")
+		}
+		// Even an explicit hide during startup must not release the only
+		// window and quit the process while database initialization is pending.
+		a.win.Hide()
+	})
+	time.Sleep(idleReleaseDelay + 200*time.Millisecond)
+	mygo.RunOnMain(func() {
+		if a.win.IsDestroyed() {
+			t.Error("idle release destroyed history without a tray")
+		}
+	})
+}
+
 func TestWindowsSettingsKeepsHistoryVisible(t *testing.T) {
 	a := testApp
 	var other *mygo.Window

@@ -13,7 +13,7 @@ func (a *App) createHistoryWindow() {
 		a.dispatch = win
 	}
 	win.OnBlur(func() {
-		if !a.quitting && !a.capturer.Active() && !a.preferences.Active() && win.IsVisible() && !win.IsMinimized() {
+		if !a.quitting && a.tray != nil && !a.capturer.Active() && !a.preferences.Active() && win.IsVisible() && !win.IsMinimized() {
 			// Hiding removes the taskbar window and starts the same idle
 			// resource release as closing history to the tray.
 			win.Hide()

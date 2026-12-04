@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"log"
 
 	"github.com/egoist/mygo"
 
@@ -67,6 +68,7 @@ func (a *App) buildTray() {
 	}
 	tray, err := mygo.NewTray(mygo.TrayOptions{Icon: branding.Icon(32), ToolTip: "GrabVault · 本地剪贴板与截图", Menu: menu})
 	if err != nil {
+		log.Printf("desktop: creating tray failed: %v", err)
 		a.notice("托盘不可用："+err.Error(), true)
 	} else {
 		a.tray = tray

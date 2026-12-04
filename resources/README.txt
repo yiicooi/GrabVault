@@ -1,4 +1,4 @@
-GrabVault 0.3.13 · Windows x64
+GrabVault 0.3.14 · Windows x64
 
 运行 GrabVault.exe。便携版请保留同目录中的 Sqlitecore.dll 和完整 ocr 目录。
 Ctrl+Shift+V 打开历史，Ctrl+Shift+A 区域截图。

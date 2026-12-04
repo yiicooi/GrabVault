@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"log"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -53,15 +54,21 @@ func DataDirectory() (string, error) {
 
 func Run() error {
 	mygo.App.SetName("GrabVault")
-	mygo.App.SetVersion("0.3.13")
+	mygo.App.SetVersion("0.3.14")
 	if !mygo.App.RequestSingleInstanceLock() {
 		return nil
 	}
+	closeDiagnostics := startDiagnostics()
+	defer closeDiagnostics()
+	exe, _ := os.Executable()
+	resources, resourcesErr := mygo.App.Path(mygo.PathResources)
+	log.Printf("startup: version=%s pid=%d exe=%q resources=%q resources_error=%v", mygo.App.Version(), os.Getpid(), exe, resources, resourcesErr)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	a := &App{ctx: ctx, cancel: cancel, source: clipboard.Native{}, screens: platform.Desktop{}, settings: history.DefaultSettings()}
 	a.initFeatures()
 	mygo.App.OnSecondInstance(func([]string, string) {
+		log.Print("startup: second launch forwarded to the running instance")
 		if a.win != nil {
 			a.show()
 		}
@@ -97,6 +104,10 @@ func Run() error {
 					return
 				}
 				if err != nil {
+					if store != nil {
+						_ = store.Close()
+					}
+					log.Printf("startup: opening local history failed: %v", err)
 					a.historyView.SetStatus("无法打开本地历史：" + err.Error())
 					return
 				}
@@ -104,11 +115,13 @@ func Run() error {
 				a.initFeatures()
 				a.historyView.SetStatus("本地记录已开启")
 				a.setupDesktop()
+				log.Printf("startup: desktop initialized, tray_created=%t", a.tray != nil)
 				a.historyView.Reload()
 			})
 		})
 	})
 	err := mygo.App.Run()
+	log.Printf("shutdown: event loop ended: %v", err)
 	cancel()
 	a.wg.Wait()
 	if a.store != nil {

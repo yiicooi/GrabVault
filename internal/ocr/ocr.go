@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"log"
 	"os/exec"
 	"path/filepath"
 	"runtime"
@@ -71,6 +72,7 @@ func (p *process) Recognize(ctx context.Context, im image.Image) (string, error)
 		return "", errors.New("请先选择截图区域")
 	}
 	if err := VerifyBundle(ctx, p.directory); err != nil {
+		log.Printf("ocr bundle: directory=%q: %v", p.directory, err)
 		return "", err
 	}
 	var input bytes.Buffer
@@ -91,6 +93,19 @@ func (p *process) Recognize(ctx context.Context, im image.Image) (string, error)
 	if ctx.Err() != nil {
 		return "", ctx.Err()
 	}
+	if err != nil {
+		failure := workerFailure(err, logs.String())
+		// A loader failure or native crash often leaves stdout empty. Preserve
+		// that failure before attempting JSON decoding; never log OCR text.
+		log.Printf("ocr worker: directory=%q: %v", p.directory, failure)
+		var result struct {
+			Error string `json:"error"`
+		}
+		if !output.overflow && utf8.Valid(output.Bytes()) && json.Unmarshal(output.Bytes(), &result) == nil && result.Error != "" {
+			return "", fmt.Errorf("本地文字识别失败：%s", result.Error)
+		}
+		return "", failure
+	}
 	if output.overflow {
 		return "", errors.New("识别结果过大，请缩小截图区域")
 	}
@@ -102,13 +117,11 @@ func (p *process) Recognize(ctx context.Context, im image.Image) (string, error)
 		Error string  `json:"error"`
 	}
 	if decodeErr := json.Unmarshal(output.Bytes(), &result); decodeErr != nil {
-		return "", errors.New("OCR 进程未返回有效结果，请重试或重新安装完整发布包")
+		log.Printf("ocr worker: invalid response: directory=%q, stdout_bytes=%d, stderr=%q", p.directory, output.Len(), workerLogDetail(logs.String()))
+		return "", errors.New("OCR 进程未返回有效结果，请重试；详细信息见日志")
 	}
 	if result.Error != "" {
 		return "", fmt.Errorf("本地文字识别失败：%s", result.Error)
-	}
-	if err != nil {
-		return "", errors.New("OCR 进程运行失败，请重试")
 	}
 	if result.Text == nil {
 		return "", errors.New("OCR 进程未返回文字结果")
@@ -120,12 +133,38 @@ func (p *process) Recognize(ctx context.Context, im image.Image) (string, error)
 	return text, nil
 }
 
+func workerFailure(err error, stderr string) error {
+	var exit *exec.ExitError
+	message := "OCR 进程启动失败"
+	if errors.As(err, &exit) {
+		message = fmt.Sprintf("OCR 进程异常退出（退出码 0x%08X）", uint32(exit.ExitCode()))
+	}
+	if detail := workerLogDetail(stderr); detail != "" {
+		message += "：" + detail
+	}
+	return fmt.Errorf("%s：%w", message, err)
+}
+
+func workerLogDetail(stderr string) string {
+	text := []rune(strings.Join(strings.Fields(strings.ToValidUTF8(stderr, "�")), " "))
+	if len(text) > 512 {
+		return string(text[:512]) + "…"
+	}
+	return string(text)
+}
+
 // Keep draining a misbehaving worker without retaining unbounded output.
 type boundedBuffer struct {
-	bytes.Buffer
+	// Do not embed bytes.Buffer: its promoted ReadFrom would let io.Copy
+	// bypass Write and retain unbounded worker output.
+	buffer   bytes.Buffer
 	limit    int
 	overflow bool
 }
+
+func (b *boundedBuffer) Bytes() []byte  { return b.buffer.Bytes() }
+func (b *boundedBuffer) Len() int       { return b.buffer.Len() }
+func (b *boundedBuffer) String() string { return b.buffer.String() }
 
 func (b *boundedBuffer) Write(data []byte) (int, error) {
 	n := len(data)
@@ -134,6 +173,6 @@ func (b *boundedBuffer) Write(data []byte) (int, error) {
 		b.overflow = true
 		data = data[:remaining]
 	}
-	_, _ = b.Buffer.Write(data)
+	_, _ = b.buffer.Write(data)
 	return n, nil
 }

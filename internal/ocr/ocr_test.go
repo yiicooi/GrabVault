@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -84,6 +85,14 @@ func TestOCRWorkerHelper(t *testing.T) {
 	case "error":
 		fmt.Print(`{"error":"model failure"}`)
 		os.Exit(1)
+	case "crash":
+		fmt.Fprintln(os.Stderr, "worker initialization failed")
+		os.Exit(7)
+	case "dll":
+		os.Exit(-1073741515) // STATUS_DLL_NOT_FOUND (0xC0000135)
+	case "result-exit":
+		fmt.Print(`{"text":"incomplete result"}`)
+		os.Exit(7)
 	default:
 		fmt.Print(`{"text":"中文 Test\r\n  x := 1"}`)
 	}
@@ -102,7 +111,7 @@ func helperProcess(t *testing.T, mode string) *process {
 }
 
 func TestProcessTransportsPNGAndHandlesFailures(t *testing.T) {
-	for _, mode := range []string{"success", "bad", "missing", "encoding", "overflow", "error"} {
+	for _, mode := range []string{"success", "bad", "missing", "encoding", "overflow", "error", "result-exit"} {
 		t.Run(mode, func(t *testing.T) {
 			p := helperProcess(t, mode)
 			text, err := p.Recognize(context.Background(), image.NewRGBA(image.Rect(0, 0, 17, 11)))
@@ -113,7 +122,47 @@ func TestProcessTransportsPNGAndHandlesFailures(t *testing.T) {
 			} else if err == nil || text != "" {
 				t.Fatal("worker failure accepted", text, err)
 			}
+			if mode == "overflow" && !strings.Contains(err.Error(), "识别结果过大") {
+				t.Fatalf("worker output bypassed the size limit: %v", err)
+			}
 		})
+	}
+}
+
+func TestProcessPreservesStartupAndCrashErrors(t *testing.T) {
+	im := image.NewRGBA(image.Rect(0, 0, 17, 11))
+	t.Run("cannot start", func(t *testing.T) {
+		p := newProcess(fakeBundle(t))
+		p.command = func(ctx context.Context, _ string, _ ...string) *exec.Cmd {
+			return exec.CommandContext(ctx, filepath.Join(t.TempDir(), "missing-worker.exe"))
+		}
+		_, err := p.Recognize(context.Background(), im)
+		if !errors.Is(err, os.ErrNotExist) || !strings.Contains(err.Error(), "OCR 进程启动失败") {
+			t.Fatalf("lost startup error: %v", err)
+		}
+	})
+	t.Run("exits without JSON", func(t *testing.T) {
+		_, err := helperProcess(t, "crash").Recognize(context.Background(), im)
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) || exit.ExitCode() != 7 || !strings.Contains(err.Error(), "0x00000007") || !strings.Contains(err.Error(), "worker initialization failed") {
+			t.Fatalf("lost exit status or stderr: %v", err)
+		}
+	})
+	t.Run("native model error", func(t *testing.T) {
+		_, err := helperProcess(t, "error").Recognize(context.Background(), im)
+		if err == nil || !strings.Contains(err.Error(), "model failure") {
+			t.Fatalf("lost model error: %v", err)
+		}
+	})
+}
+
+func TestProcessReportsWindowsLoaderExitCode(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows process exit status")
+	}
+	_, err := helperProcess(t, "dll").Recognize(context.Background(), image.NewRGBA(image.Rect(0, 0, 17, 11)))
+	if err == nil || !strings.Contains(err.Error(), "0xC0000135") {
+		t.Fatalf("lost Windows loader exit status: %v", err)
 	}
 }
 
