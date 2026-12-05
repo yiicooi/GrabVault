@@ -30,11 +30,13 @@ Linux 的剪贴板监听、托盘和全局快捷键受桌面环境影响。当�
 | --- | --- |
 | ![剪贴板历史：搜索、分类与内容预览](docs/images/history.png) | ![截图标注：透明文字输入框与浮动工具栏](docs/images/capture-overlay-text.png) |
 
-[深色界面](docs/images/history-dark.png) · [截图工具栏](docs/images/capture-overlay.png) · [选区调整](docs/images/selection-adjust.png) · [截图设置](docs/images/settings-capture.png)
+[深色界面](docs/images/history-dark.png) · [代码高亮](docs/images/history-code-dark.png) · [文件历史](docs/images/history-files.png) · [截图工具栏](docs/images/capture-overlay.png) · [选区调整](docs/images/selection-adjust.png) · [截图设置](docs/images/settings-capture.png)
 
 ## 核心功能
 
-- **剪贴板历史**：记录文字和图片，自动识别链接与常见代码；支持搜索、分类筛选和重复内容去重。
+- **剪贴板历史**：记录文字、图片、文件和文件夹，自动识别链接与常见代码；支持搜索、分类筛选和重复内容去重。
+- **代码预览**：自动识别常见语言并高亮，支持 JSON 格式化、换行切换和浅色 / 深色主题；复制保留原始内容。
+- **文件历史**：支持多文件与文件夹，查看完整路径、使用默认应用打开，并恢复为系统文件剪贴板；仅保存路径，原文件需保持可访问。
 - **内容管理**：收藏、置顶和备注；按月份预览并确认清理，保留有保护标记的记录。
 - **截图与标注**：区域或全屏截图，支持多显示器选择、选区移动与缩放，以及矩形、箭头、文字和马赛克。
 - **透明文字编辑**：直接在截图上输入中文和多行文字，拖动手柄调整位置，支持撤销、重做和 PNG 导出。

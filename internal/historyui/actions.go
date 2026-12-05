@@ -22,7 +22,9 @@ func (a *Controller) copyEntry(e history.Entry) {
 				return
 			}
 			a.notice("已复制，按 Ctrl+V 粘贴", false)
-			a.win.Hide()
+			if a.win != nil && !a.win.IsDestroyed() {
+				a.win.Hide()
+			}
 			a.copiedEntry(e.ID)
 		})
 	})

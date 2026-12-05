@@ -14,6 +14,7 @@ internal/
 ├── settings/              设置窗口、草稿、验证、保存与快捷键回滚
 ├── clipboard/             系统剪贴板适配、事件监听、暂停与重试
 ├── history/               数据模型、SQLite、图片存储、分类与清理规则
+├── codeinfo/              有界代码语言识别、Markdown 代码围栏处理
 ├── annotate/              标注模型、坐标换算与图片渲染
 ├── platform/              系统采集、窗口定位、文件替换等平台接口
 ├── ocr/                   本地工作进程、资源校验、超时与取消
@@ -49,6 +50,8 @@ flowchart TD
 ```
 
 生产代码中，`capture`、`historyui` 和 `settings` 相互独立，也不导入 `app`。测试可以在各自包中访问私有状态；截图的 Windows 测试通过 `historyui` 的公开接口构造宿主窗口，用于验证恢复流程。
+
+`history` 和 `historyui` 共用 `codeinfo` 的语言识别。高亮分词由 MyGo `ui/editor` 提供，在预览任务中生成浅色、深色的不可变文本片段；原始剪贴板字节不变。文件记录使用 JSON 路径列表存储在现有文本字段中，无需变更数据库结构；系统适配负责恢复原生文件格式，清理仅删除记录，不管理原文件。
 
 ## 状态与接口
 

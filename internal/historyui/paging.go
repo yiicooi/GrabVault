@@ -31,6 +31,8 @@ func (a *Controller) historyQuery() history.Query {
 		q.Category = history.Pictures
 	case "代码":
 		q.Category = history.Code
+	case "文件":
+		q.Category = history.FilePaths
 	}
 	return q
 }

@@ -28,6 +28,7 @@ type Config struct {
 	Capture         func(bool)
 	ShowSettings    func()
 	TogglePause     func()
+	OpenPath        func(string) error
 	Show            func()
 	CleanupMonths   func() string
 	RetryClipboard  func()
@@ -46,6 +47,10 @@ type Controller struct {
 	previewID                 int64
 	previewText               string
 	previewImage              *ui.Bitmap
+	previewCode               *codePreview
+	previewFiles              []string
+	previewError              bool
+	codeWrap                  bool
 	previewCancel             context.CancelFunc
 	previewGate               chan struct{}
 	previewVersion            uint64
@@ -112,10 +117,13 @@ func New(config Config) *Controller {
 	if config.Show == nil {
 		config.Show = func() {}
 	}
+	if config.OpenPath == nil {
+		config.OpenPath = mygo.Shell.OpenPath
+	}
 	if config.SettingsChanged == nil {
 		config.SettingsChanged = func(history.Settings) {}
 	}
-	return &Controller{config: config, selected: -1, filter: "全部"}
+	return &Controller{config: config, selected: -1, filter: "全部", codeWrap: true}
 }
 func (c *Controller) settings() history.Settings { return c.config.Settings() }
 func (c *Controller) task(fn func())             { c.config.Task(fn) }
@@ -164,6 +172,7 @@ func (c *Controller) Release() {
 	c.previewVersion++
 	c.loading = false
 	c.previewID, c.previewText, c.previewImage = 0, "", nil
+	c.previewCode, c.previewFiles, c.previewError = nil, nil, false
 	c.search = ui.Handle{}
 }
 
@@ -174,7 +183,7 @@ func (c *Controller) Query() history.Query     { return c.historyQuery() }
 // Filter navigates history using the same search and protection scope as the UI.
 func (c *Controller) Filter(q history.Query) {
 	c.query = q.Search
-	c.filter = map[history.Category]string{history.Words: "文字", history.Links: "链接", history.Pictures: "图片", history.Code: "代码"}[q.Category]
+	c.filter = map[history.Category]string{history.Words: "文字", history.Links: "链接", history.Pictures: "图片", history.Code: "代码", history.FilePaths: "文件"}[q.Category]
 	if c.filter == "" {
 		c.filter = "全部"
 	}

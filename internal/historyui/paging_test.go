@@ -221,14 +221,21 @@ func TestHistoryTabsScrollbarGutterAndScrollPagination(t *testing.T) {
 		t.Fatal("tab counts aren't from the whole result set")
 	}
 	search, _ := tt.Find("搜索历史")
-	for _, label := range []string{"全部", "文字", "链接", "图片", "代码", "筛选收藏", "筛选备注", "筛选置顶"} {
+	for _, label := range []string{"全部", "文字", "链接", "图片", "代码", "文件"} {
 		r, ok := tt.Find(label)
-		if !ok || r.Y < search.Y+search.H || r.X+r.W > 1000 {
-			t.Fatalf("filter %s isn't below search or is clipped: %+v", label, r)
+		if !ok || r.X < search.X+search.W || r.Y < search.Y || r.Y+r.H > search.Y+search.H || r.X+r.W > 1000 {
+			t.Fatalf("filter %s isn't beside search or is clipped: %+v", label, r)
 		}
 	}
+	for _, label := range []string{"全部记录", "筛选收藏", "筛选备注", "筛选置顶"} {
+		r, ok := tt.Find(label)
+		if !ok || r.Y+r.H > search.Y || r.X+r.W > 1000 {
+			t.Fatalf("collection %s isn't above search or is clipped: %+v", label, r)
+		}
+	}
+	pane, _ := tt.Find("历史列表面板")
 	card, ok := tt.Find("历史记录 1")
-	if !ok || card.X+card.W > 360-18 {
+	if !ok || card.X+card.W > pane.X+pane.W-18 {
 		t.Fatal("record card intrudes into the scrollbar gutter", card)
 	}
 	if _, ok = tt.Find("记录序号 1"); !ok {
@@ -246,14 +253,19 @@ func TestHistoryTabsScrollbarGutterAndScrollPagination(t *testing.T) {
 	}
 	testutil.WritePreview(t, tt.Image(), "history-paged.png")
 	for _, size := range [][2]int{{800, 500}, {1000, 680}} {
-		a.counts = history.CategoryCounts{history.Words: 100000, history.Links: 100000, history.Pictures: 100000, history.Code: 100000}
+		a.counts = history.CategoryCounts{history.Words: 100000, history.Links: 100000, history.Pictures: 100000, history.Code: 100000, history.FilePaths: 100000}
 		a.list = ui.ListState{}
 		tt = ui.NewTester(a.view, size[0], size[1])
-		for _, label := range []string{"全部", "代码", "筛选置顶", "复制内容"} {
+		for _, label := range []string{"搜索历史", "全部", "文字", "链接", "图片", "代码", "文件", "全部记录", "筛选收藏", "筛选备注", "筛选置顶", "复制内容"} {
 			r, ok := tt.Find(label)
 			if !ok || r.X < 0 || r.Y < 0 || r.X+r.W > float32(size[0])+1 || r.Y+r.H > float32(size[1])+1 {
 				t.Fatalf("%s clipped at %v: %+v", label, size, r)
 			}
+		}
+		search, _ := tt.Find("搜索历史")
+		firstType, _ := tt.Find("全部")
+		if search.W < 180 || search.X+search.W > firstType.X {
+			t.Fatalf("large counts squeeze search or overlap its filters at %v: %+v %+v", size, search, firstType)
 		}
 	}
 }

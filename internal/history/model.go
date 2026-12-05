@@ -13,6 +13,7 @@ type Kind string
 const (
 	Text         Kind  = "text"
 	Image        Kind  = "image"
+	Files        Kind  = "files"
 	DefaultLimit int64 = 500_000_000
 )
 

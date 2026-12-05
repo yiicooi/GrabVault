@@ -17,11 +17,16 @@ func TestHistoryViewLayout(t *testing.T) {
 	a.counts = history.CategoryCounts{history.Words: 1, history.Pictures: 1}
 	for _, size := range [][2]int{{1000, 680}, {800, 500}} {
 		tt := ui.NewTester(a.view, size[0], size[1])
-		for _, label := range []string{"GrabVault", "区域截图", "全屏截图", "设置", "复制内容", "取消收藏", "取消置顶", "编辑备注", "删除记录"} {
+		for _, label := range []string{"GrabVault", "区域截图", "全屏截图", "设置", "按月份清理", "搜索历史", "全部记录", "筛选收藏", "筛选备注", "筛选置顶", "历史列表面板", "内容预览面板", "复制内容", "取消收藏", "取消置顶", "编辑备注", "删除记录"} {
 			r, ok := tt.Find(label)
 			if !ok || r.X < 0 || r.Y < 0 || r.X+r.W > float32(size[0])+1 || r.Y+r.H > float32(size[1])+1 {
 				t.Fatalf("%q clipped at %v: %+v %t", label, size, r, ok)
 			}
+		}
+		list, _ := tt.Find("历史列表面板")
+		preview, _ := tt.Find("内容预览面板")
+		if list.X < 16 || preview.X-list.X-list.W < 12 || preview.Y != list.Y || preview.H != list.H || preview.X+preview.W > float32(size[0]-76) {
+			t.Fatalf("panes lost their insets or spacing at %v: list=%+v preview=%+v", size, list, preview)
 		}
 		for _, label := range []string{"复制内容", "取消收藏", "取消置顶", "编辑备注", "删除记录"} {
 			r, _ := tt.Find(label)
@@ -38,6 +43,10 @@ func TestHistoryViewLayout(t *testing.T) {
 			testutil.WritePreview(t, tt.Image(), "history-light.png")
 			tt.SetDark(true)
 			testutil.WritePreview(t, tt.Image(), "history-dark.png")
+		} else {
+			testutil.WritePreview(t, tt.Image(), "history-compact.png")
+			tt.SetDark(true)
+			testutil.WritePreview(t, tt.Image(), "history-compact-dark.png")
 		}
 	}
 }

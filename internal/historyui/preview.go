@@ -5,6 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"grabvault/internal/codeinfo"
 	"grabvault/internal/history"
 )
 
@@ -23,6 +24,7 @@ func (a *Controller) loadPreview(e history.Entry) {
 	a.previewID = e.ID
 	a.previewText = "正在读取…"
 	a.previewImage = nil
+	a.previewCode, a.previewFiles, a.previewError = nil, nil, false
 	a.task(func() {
 		defer cancel()
 		select {
@@ -37,14 +39,25 @@ func (a *Controller) loadPreview(e history.Entry) {
 		}
 		var bm *ui.Bitmap
 		var text string
+		var code *codePreview
+		var files []string
 		if err == nil {
 			if content.Kind == history.Image {
 				bm, err = ui.DecodeBitmapScaled(content.Data, 1200)
+			} else if content.Kind == history.Files {
+				files, err = content.FilePaths()
 			} else {
 				text = string(content.Data)
 				r := []rune(text)
+				truncated := len(r) > 20000
 				if len(r) > 20000 {
-					text = string(r[:20000]) + "\n\n（预览已截断，复制会保留完整内容）"
+					text = string(r[:20000])
+				}
+				language, detected := codeinfo.Detect(text)
+				if detected || e.Category == history.Code {
+					code = prepareCode(text, language, truncated)
+				} else if truncated {
+					text += "\n\n（预览已截断，复制会保留完整内容）"
 				}
 			}
 		}
@@ -57,9 +70,11 @@ func (a *Controller) loadPreview(e history.Entry) {
 			}
 			if err != nil {
 				a.previewText = "读取失败：" + err.Error()
+				a.previewError = true
 				return
 			}
 			a.previewText, a.previewImage = text, bm
+			a.previewCode, a.previewFiles = code, files
 		})
 	})
 }

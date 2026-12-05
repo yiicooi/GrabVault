@@ -2,9 +2,10 @@ package history
 
 import (
 	"context"
-	"encoding/json"
 	"net/url"
 	"strings"
+
+	"grabvault/internal/codeinfo"
 
 	"github.com/egoist/mygo/plugins/sqlite"
 )
@@ -12,10 +13,11 @@ import (
 type Category string
 
 const (
-	Words    Category = "text"
-	Links    Category = "link"
-	Pictures Category = "image"
-	Code     Category = "code"
+	Words     Category = "text"
+	Links     Category = "link"
+	Pictures  Category = "image"
+	Code      Category = "code"
+	FilePaths Category = "files"
 )
 
 type CategoryCounts map[Category]int64
@@ -33,6 +35,9 @@ func (c CategoryCounts) Total() int64 {
 func classify(kind Kind, text string) Category {
 	if kind == Image {
 		return Pictures
+	}
+	if kind == Files {
+		return FilePaths
 	}
 	if len(text) > 65536 {
 		text = text[:65536]
@@ -54,24 +59,7 @@ func classify(kind Kind, text string) Category {
 	if links {
 		return Links
 	}
-	if strings.HasPrefix(s, "```") || strings.HasPrefix(s, "#!/") || ((strings.HasPrefix(s, "{") || strings.HasPrefix(s, "[")) && json.Valid([]byte(s))) {
-		return Code
-	}
-	for _, prefix := range []string{"package ", "func ", "def ", "async def ", "function ", "export function ", "export default ", "class ", "public class ", "public static ", "#include ", "<!DOCTYPE ", "<!doctype ", "<html", "<?php", "<?xml", "import (", "import {", "import \""} {
-		if strings.HasPrefix(s, prefix) {
-			return Code
-		}
-	}
-	for _, prefix := range []string{"const ", "let ", "var "} {
-		if strings.HasPrefix(s, prefix) && strings.Contains(s, "=") {
-			return Code
-		}
-	}
-	if strings.HasPrefix(s, "from ") && strings.Contains(s, " import ") {
-		return Code
-	}
-	upper := strings.ToUpper(s)
-	if (strings.HasPrefix(upper, "SELECT ") && strings.Contains(upper, " FROM ")) || strings.HasPrefix(upper, "CREATE TABLE ") || strings.HasPrefix(upper, "INSERT INTO ") || strings.HasPrefix(upper, "UPDATE ") && strings.Contains(upper, " SET ") {
+	if _, ok := codeinfo.Detect(s); ok {
 		return Code
 	}
 	return Words

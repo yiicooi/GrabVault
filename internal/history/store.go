@@ -309,7 +309,7 @@ func (s *Store) Read(ctx context.Context, id int64) (Content, error) {
 func (s *Store) ReadPreview(ctx context.Context, id int64) (Content, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	rows, err := s.db.Query(ctx, "SELECT kind,name,substr(text,1,20001),file,thumbnail FROM entries WHERE id=?", id)
+	rows, err := s.db.Query(ctx, "SELECT kind,name,CASE WHEN kind='files' THEN substr(text,1,1048577) ELSE substr(text,1,20001) END,file,thumbnail FROM entries WHERE id=?", id)
 	if err != nil {
 		return Content{}, err
 	}
@@ -335,6 +335,17 @@ func (s *Store) ReadPreview(ctx context.Context, id int64) (Content, error) {
 func prepare(c Content) (Content, []byte, error) {
 	if len(c.Data) == 0 {
 		return c, nil, ErrEmpty
+	}
+	if c.Kind == Files {
+		paths, err := c.FilePaths()
+		if err != nil {
+			return c, nil, err
+		}
+		files, err := NewFiles(paths)
+		if c.Name != "" {
+			files.Name = c.Name
+		}
+		return files, nil, err
 	}
 	if c.Kind == Text {
 		if !utf8.Valid(c.Data) || strings.TrimSpace(string(c.Data)) == "" {
@@ -435,7 +446,7 @@ func (s *Store) Add(ctx context.Context, c Content) (Entry, error) {
 	if usage+required > s.limit {
 		return Entry{}, ErrCapacity
 	}
-	if c.Kind == Text {
+	if c.Kind == Text || c.Kind == Files {
 		entry.Text = string(c.Data)
 		entry.Category = classify(c.Kind, entry.Text)
 	} else {
