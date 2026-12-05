@@ -77,9 +77,11 @@ func mouseModifiers() Modifiers {
 	}
 	return mods
 }
-func (m *Mouse) handle(code, message, data uintptr) uintptr {
-	if int32(code) >= 0 {
-		event := (*mouseEvent)(unsafe.Pointer(data))
+
+// NewCallback accepts pointer arguments, so keep LPARAM as a pointer across
+// the callback boundary instead of reconstructing one from a stored uintptr.
+func (m *Mouse) handle(code, message uintptr, event *mouseEvent) uintptr {
+	if int32(code) >= 0 && event != nil {
 		if event.Flags&1 == 0 { // Ignore injected input.
 			name, down := mouseMessage(message, event.Data)
 			if name != "" {
@@ -106,7 +108,7 @@ func (m *Mouse) handle(code, message, data uintptr) uintptr {
 			}
 		}
 	}
-	result, _, _ := nextMouseHook.Call(0, code, message, data)
+	result, _, _ := nextMouseHook.Call(0, code, message, uintptr(unsafe.Pointer(event)))
 	return result
 }
 func mouseMessage(message uintptr, data uint32) (string, bool) {

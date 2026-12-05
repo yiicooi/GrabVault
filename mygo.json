@@ -1,6 +1,6 @@
 {
   "name": "GrabVault",
   "identifier": "dev.grabvault.desktop",
-  "version": "0.3.21",
+  "version": "0.3.22",
   "icon": "resources/icon.png"
 }
