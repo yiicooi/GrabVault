@@ -18,6 +18,8 @@ import (
 
 	"github.com/egoist/mygo/plugins/sqlite"
 	"golang.org/x/image/draw"
+
+	"grabvault/internal/shortcut"
 )
 
 // Store serializes file and database changes together. SQLite alone cannot
@@ -120,6 +122,24 @@ func (s *Store) Settings(ctx context.Context) (Settings, error) {
 }
 
 func (s *Store) SaveSettings(ctx context.Context, settings Settings) error {
+	if settings.Theme != "" && settings.Theme != "system" && settings.Theme != "light" && settings.Theme != "dark" {
+		return errors.New("不支持的主题")
+	}
+	if settings.Language != "" && settings.Language != "system" && settings.Language != "zh-Hans" && settings.Language != "en" {
+		return errors.New("不支持的语言")
+	}
+	historyKey, err := shortcut.Parse(settings.HistoryShortcut)
+	if err != nil {
+		return err
+	}
+	captureKey, err := shortcut.Parse(settings.CaptureShortcut)
+	if err != nil {
+		return err
+	}
+	if historyKey == captureKey {
+		return errors.New("请设置两个不同的快捷键")
+	}
+
 	if settings.DefaultAnnotationWidth < 3 || settings.DefaultAnnotationWidth > 16 {
 		return errors.New("截图默认粗细需介于 3 与 16 之间")
 	}

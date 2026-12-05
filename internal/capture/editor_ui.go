@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"grabvault/internal/annotate"
+	"grabvault/internal/l10n"
 	"grabvault/internal/uikit"
 )
 
@@ -65,7 +66,7 @@ func (e *Editor) view(c *ui.Context) {
 	fit := annotate.FitImage(float64(canvasW), float64(canvasH), e.doc.Base.Bounds().Dx(), e.doc.Base.Bounds().Dy())
 	ui.Column(c).Fill().Padding(8).Gap(6).Background(c.Theme().Background).Children(func() {
 		ui.Row(c).Grow(1).FillWidth().MinHeight(0).Gap(8).Children(func() {
-			ui.Box(c.Key("canvas")).Label("截图画布").Grow(1).FillHeight().MinWidth(0).MinHeight(0).Focusable().Cursor(ui.CursorCrosshair).Bind(&e.canvas).Draw(func(p *ui.Painter, r ui.Rect) {
+			ui.Box(c.Key("canvas")).Label(l10n.T("截图画布")).Grow(1).FillHeight().MinWidth(0).MinHeight(0).Focusable().Cursor(ui.CursorCrosshair).Bind(&e.canvas).Draw(func(p *ui.Painter, r ui.Rect) {
 				f := annotate.FitImage(float64(r.W), float64(r.H), e.doc.Base.Bounds().Dx(), e.doc.Base.Bounds().Dy())
 				area := ui.Rect{X: r.X + float32(f.X), Y: r.Y + float32(f.Y), W: float32(f.W), H: float32(f.H)}
 				p.Image(e.bitmap, area, ui.FillBox)
@@ -80,12 +81,12 @@ func (e *Editor) view(c *ui.Context) {
 				return e.pointer(ev, p, inside)
 			}).Children(func() { e.inlineText(c, fit, canvasW, canvasH) })
 			if session := e.ocr; session != nil {
-				ui.Box(c.Key("ocr-sidebar")).Label("文字识别侧栏").Width(sidebarW).Shrink(0).FillHeight().MinHeight(0).Background(c.Theme().Surface).Border(1, c.Theme().Border).Radius(10).Children(func() { session.sidebar(c, sidebarW-2, canvasH-2) })
+				ui.Box(c.Key("ocr-sidebar")).Label(l10n.T("文字识别侧栏")).Width(sidebarW).Shrink(0).FillHeight().MinHeight(0).Background(c.Theme().Surface).Border(1, c.Theme().Border).Radius(10).Children(func() { session.sidebar(c, sidebarW-2, canvasH-2) })
 			}
 		})
 		e.toolbar(c, w < 680)
 		ui.Row(c).FillWidth().Height(18).Shrink(0).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, e.message).Tooltip(e.message).FontSize(11).MaxLines(1).TextColor(c.Theme().TextMuted).Grow(1)
+			ui.Text(c, l10n.T(e.message)).Tooltip(l10n.T(e.message)).FontSize(11).MaxLines(1).TextColor(c.Theme().TextMuted).Grow(1)
 			ui.Text(c, fmt.Sprintf("%d × %d px", e.doc.Base.Bounds().Dx(), e.doc.Base.Bounds().Dy())).FontSize(11).TextColor(c.Theme().TextMuted)
 		})
 	})

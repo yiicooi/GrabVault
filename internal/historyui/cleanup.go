@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"grabvault/internal/history"
+	"grabvault/internal/l10n"
 	"grabvault/internal/uikit"
 )
 
@@ -118,31 +119,31 @@ func (a *Controller) requestCleanup() {
 func (a *Controller) cleanupView(c *ui.Context) {
 	panel := ui.Modal(c, &a.cleanupOpen, func() {
 		ui.Column(c).Width(460).MaxWidthPercent(100).Gap(12).Children(func() {
-			ui.Text(c, "按月份清理历史").FontSize(20).Bold()
-			ui.Text(c, "仅删除没有备注、没有收藏且没有置顶的旧记录。").MaxLines(2).TextColor(c.Theme().TextMuted)
+			ui.Text(c, l10n.T("按月份清理历史")).FontSize(20).Bold()
+			ui.Text(c, l10n.T("仅删除没有备注、没有收藏且没有置顶的旧记录。")).MaxLines(2).TextColor(c.Theme().TextMuted)
 			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "保留最近")
-				if ui.TextInput(c.Key("cleanup-months"), &a.monthsInput).Label("保留月份").Width(78).Disabled(a.cleanupBusy).Changed() {
+				ui.Text(c, l10n.T("保留最近"))
+				if ui.TextInput(c.Key("cleanup-months"), &a.monthsInput).Label(l10n.T("保留月份")).Width(78).Disabled(a.cleanupBusy).Changed() {
 					a.previewCleanup()
 				}
-				ui.Text(c, "个月")
+				ui.Text(c, l10n.T("个月"))
 				for _, months := range []int{1, 3, 6, 12} {
 					value := strconv.Itoa(months)
-					if ui.Button(c.Key(value), value).Tooltip("保留最近 " + value + " 个月").Disabled(a.cleanupBusy).Clicked() {
+					if ui.Button(c.Key(value), value).Tooltip(l10n.T("保留最近 ") + value + l10n.T(" 个月")).Disabled(a.cleanupBusy).Clicked() {
 						a.monthsInput = value
 						a.previewCleanup()
 					}
 				}
 			})
 			if a.cleanupPlan != nil {
-				ui.Text(c, "清理界限："+a.cleanupPlan.Before.Format("2006-01-02 15:04")+" 之前").FontSize(12).TextColor(c.Theme().TextMuted)
+				ui.Text(c, l10n.T("清理界限：")+a.cleanupPlan.Before.Format("2006-01-02 15:04")+l10n.T(" 之前")).FontSize(12).TextColor(c.Theme().TextMuted)
 			}
-			ui.Text(c, a.cleanupMessage).MaxLines(3)
+			ui.Text(c, l10n.T(a.cleanupMessage)).MaxLines(3)
 			ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-				if ui.Button(c, "关闭清理").Disabled(a.cleanupBusy).Clicked() {
+				if ui.Button(c, l10n.T("关闭清理")).Disabled(a.cleanupBusy).Clicked() {
 					a.cleanupOpen = false
 				}
-				if ui.PrimaryButton(c, "一键清理").Disabled(a.cleanupBusy || a.cleanupPlan == nil || len(a.cleanupPlan.Candidates) == 0).Clicked() {
+				if ui.PrimaryButton(c, l10n.T("一键清理")).Disabled(a.cleanupBusy || a.cleanupPlan == nil || len(a.cleanupPlan.Candidates) == 0).Clicked() {
 					a.requestCleanup()
 				}
 			})

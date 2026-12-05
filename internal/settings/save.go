@@ -7,7 +7,7 @@ import (
 )
 
 func (a *Controller) save() {
-	if a.saving {
+	if a.saving || a.recording != "" {
 		return
 	}
 	n, err := strconv.ParseInt(strings.TrimSpace(a.limitInput), 10, 64)

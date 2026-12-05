@@ -8,7 +8,7 @@ import (
 
 	"grabvault/internal/branding"
 	"grabvault/internal/clipboard"
-	"grabvault/internal/history"
+	"grabvault/internal/l10n"
 )
 
 const trayID = "dev.grabvault.desktop.tray"
@@ -35,18 +35,6 @@ func (a *App) setupDesktop() {
 	})
 }
 
-func (a *App) registerShortcuts(s history.Settings) error {
-	mygo.GlobalShortcut.UnregisterAll()
-	if err := mygo.GlobalShortcut.Register(s.HistoryShortcut, a.show); err != nil {
-		return fmt.Errorf("历史 %s：%w", s.HistoryShortcut, err)
-	}
-	if err := mygo.GlobalShortcut.Register(s.CaptureShortcut, func() { a.capturer.Start(false, nil) }); err != nil {
-		mygo.GlobalShortcut.UnregisterAll()
-		return fmt.Errorf("截图 %s：%w", s.CaptureShortcut, err)
-	}
-	return nil
-}
-
 func (a *App) buildTrayMenu() *mygo.Menu {
 	ready := a.store != nil
 	pause := "暂停记录"
@@ -54,19 +42,19 @@ func (a *App) buildTrayMenu() *mygo.Menu {
 		pause = "恢复记录"
 	}
 	items := []*mygo.MenuItem{
-		{Label: "打开剪贴板历史", Click: func(*mygo.MenuItem, *mygo.Window) { a.show() }},
-		{Label: "区域截图", Disabled: !ready, Click: func(*mygo.MenuItem, *mygo.Window) { a.capturer.Start(false, nil) }},
-		{Label: "全屏截图（鼠标所在屏幕）", Disabled: !ready, Click: func(*mygo.MenuItem, *mygo.Window) { a.capturer.Start(true, nil) }},
+		{Label: l10n.T("打开剪贴板历史"), Click: func(*mygo.MenuItem, *mygo.Window) { a.show() }},
+		{Label: l10n.T("区域截图"), Disabled: !ready, Click: func(*mygo.MenuItem, *mygo.Window) { a.capturer.Start(false, nil) }},
+		{Label: l10n.T("全屏截图（鼠标所在屏幕）"), Disabled: !ready, Click: func(*mygo.MenuItem, *mygo.Window) { a.capturer.Start(true, nil) }},
 	}
 	if displays, err := a.screens.Displays(); err == nil {
 		var sub []*mygo.MenuItem
 		for i, d := range displays {
 			screen := d
-			sub = append(sub, &mygo.MenuItem{Label: fmt.Sprintf("显示器 %d · %d × %d", i+1, d.Bounds.Dx(), d.Bounds.Dy()), Click: func(*mygo.MenuItem, *mygo.Window) { a.capturer.Start(true, &screen) }})
+			sub = append(sub, &mygo.MenuItem{Label: fmt.Sprintf(l10n.T("显示器 %d · %d × %d"), i+1, d.Bounds.Dx(), d.Bounds.Dy()), Click: func(*mygo.MenuItem, *mygo.Window) { a.capturer.Start(true, &screen) }})
 		}
-		items = append(items, &mygo.MenuItem{Label: "选择显示器截全屏", Disabled: !ready, Submenu: sub})
+		items = append(items, &mygo.MenuItem{Label: l10n.T("选择显示器截全屏"), Disabled: !ready, Submenu: sub})
 	}
-	items = append(items, mygo.Separator(), &mygo.MenuItem{Label: pause, Disabled: !ready, Click: func(*mygo.MenuItem, *mygo.Window) { a.togglePause() }}, &mygo.MenuItem{Label: "设置", Disabled: !ready, Click: func(*mygo.MenuItem, *mygo.Window) { a.preferences.Open() }}, mygo.Separator(), &mygo.MenuItem{Label: "退出 GrabVault", Click: func(*mygo.MenuItem, *mygo.Window) { mygo.App.Quit() }})
+	items = append(items, mygo.Separator(), &mygo.MenuItem{Label: l10n.T(pause), Disabled: !ready, Click: func(*mygo.MenuItem, *mygo.Window) { a.togglePause() }}, &mygo.MenuItem{Label: l10n.T("设置"), Disabled: !ready, Click: func(*mygo.MenuItem, *mygo.Window) { a.preferences.Open() }}, mygo.Separator(), &mygo.MenuItem{Label: l10n.T("退出 GrabVault"), Click: func(*mygo.MenuItem, *mygo.Window) { mygo.App.Quit() }})
 	return mygo.NewMenu(items)
 }
 
@@ -74,9 +62,10 @@ func (a *App) buildTray() {
 	menu := a.buildTrayMenu()
 	if a.tray != nil {
 		a.tray.SetMenu(menu)
+		a.tray.SetToolTip(l10n.T(trayToolTip))
 		return
 	}
-	tray, err := mygo.NewTray(mygo.TrayOptions{ID: trayID, Icon: branding.Icon(32), ToolTip: trayToolTip, Menu: menu})
+	tray, err := mygo.NewTray(mygo.TrayOptions{ID: trayID, Icon: branding.Icon(32), ToolTip: l10n.T(trayToolTip), Menu: menu})
 	if err != nil {
 		log.Printf("desktop: creating tray failed: %v", err)
 		a.notice("托盘不可用："+err.Error(), true)

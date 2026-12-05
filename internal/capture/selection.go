@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"grabvault/internal/l10n"
 	"grabvault/internal/platform"
 	"grabvault/internal/uikit"
 )
@@ -40,7 +41,7 @@ type selection struct {
 func (s *selection) open() {
 	for i, f := range s.frames {
 		index := i
-		win := mygo.NewWindow(mygo.WindowOptions{Title: "GrabVault · 截图与标注，Enter 复制，Esc 取消", Width: f.image.Bounds().Dx(), Height: f.image.Bounds().Dy(), Frameless: true, AlwaysOnTop: true, SkipTaskbar: true, Hidden: true, DisableResize: true, Content: ui.View(func(c *ui.Context) { s.view(c, index) })})
+		win := mygo.NewWindow(mygo.WindowOptions{Title: l10n.T("GrabVault · 截图与标注，Enter 复制，Esc 取消"), Width: f.image.Bounds().Dx(), Height: f.image.Bounds().Dy(), Frameless: true, AlwaysOnTop: true, SkipTaskbar: true, Hidden: true, DisableResize: true, Content: ui.View(func(c *ui.Context) { s.view(c, index) })})
 		uikit.SetWindowIcon(win)
 		s.windows = append(s.windows, win)
 		if s.edit != nil && s.editIndex == index {

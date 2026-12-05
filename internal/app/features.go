@@ -44,8 +44,9 @@ func (a *App) initFeatures() {
 			a.scheduleIdleRelease()
 		},
 		Notice: a.notice, CaptureActive: active,
-		OpenCleanup: func() { a.historyView.OpenCleanup() },
-		Blurred:     a.hideHistoryOnBlur,
+		OpenCleanup:      func() { a.historyView.OpenCleanup() },
+		Blurred:          a.hideHistoryOnBlur,
+		RecordingChanged: a.setShortcutRecording,
 		Closed: func() {
 			a.hideHistoryOnBlur()
 			a.scheduleIdleRelease()
@@ -71,6 +72,7 @@ func (a *App) initFeatures() {
 
 func (a *App) applySettings(next history.Settings) {
 	a.settings = next
+	a.configureAppearance(next)
 	a.preferences.SetKeepMonths(next.KeepMonths)
 	if a.historyView.Usage() < next.Limit {
 		a.historyView.SetCapacityBlocked(false)

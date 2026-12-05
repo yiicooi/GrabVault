@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"grabvault/internal/history"
+	"grabvault/internal/l10n"
 )
 
 func (a *Controller) resetHistoryFilters() bool {
@@ -40,7 +41,7 @@ func filterTab(c *ui.Context, name, label string, active bool) ui.Element {
 	if active {
 		bg, fg = t.Accent.Alpha(.13), t.Accent
 	}
-	b := ui.Button(c, label).Label(name).FontSize(12).Height(30).Padding(6, 9).Radius(8).Border(0, t.Border).Background(bg).TextColor(fg).Shrink(0)
+	b := ui.Button(c, l10n.T(label)).Label(l10n.T(name)).FontSize(12).Height(30).Padding(6, 9).Radius(8).Border(0, t.Border).Background(bg).TextColor(fg).Shrink(0)
 	if active {
 		b = b.Bold()
 	}
@@ -59,12 +60,12 @@ func (a *Controller) historyFilters(c *ui.Context) {
 			if tab.category == "" {
 				n = a.counts.Total()
 			}
-			label := tab.name
+			label := l10n.T(tab.name)
 			if a.counts != nil {
-				label = tab.name + " " + compactCount(n)
+				label = l10n.T(tab.name) + " " + compactCount(n)
 			}
 			active := a.filter == tab.name || (tab.name == "全部" && a.filter == "") || (tab.name == "文字" && a.filter == "文本")
-			if filterTab(c.Key(tab.name), tab.name, label, active).Tooltip(fmt.Sprintf("%s：%d 条", tab.name, n)).Clicked() {
+			if filterTab(c.Key(tab.name), tab.name, label, active).Tooltip(fmt.Sprintf(l10n.T("%s：%d 条"), l10n.T(tab.name), n)).Clicked() {
 				a.filter = tab.name
 				a.reload(true)
 			}
@@ -88,7 +89,7 @@ func (a *Controller) historyCollections(c *ui.Context) {
 			a.reload(true)
 		}
 		for _, tab := range []struct{ name, label string }{{"收藏", "仅收藏"}, {"备注", "有备注"}, {"置顶", "已置顶"}} {
-			if filterTab(c.Key(tab.name), "筛选"+tab.name, tab.label, a.collection == tab.name).Clicked() {
+			if filterTab(c.Key(tab.name), l10n.T("筛选")+l10n.T(tab.name), tab.label, a.collection == tab.name).Clicked() {
 				if a.collection == tab.name {
 					a.collection = ""
 				} else {
@@ -116,10 +117,10 @@ func (a *Controller) historyPagingFooter(c *ui.Context) {
 		}
 		if a.pageError != "" {
 			message = "加载失败，请重试"
-			if ui.Button(c, "重试加载").Clicked() {
+			if ui.Button(c, l10n.T("重试加载")).Clicked() {
 				a.loadHistoryPage(a.pageRetry)
 			}
 		}
-		ui.Text(c, message).FontSize(11).TextColor(c.Theme().TextMuted).MaxLines(2)
+		ui.Text(c, l10n.T(message)).FontSize(11).TextColor(c.Theme().TextMuted).MaxLines(2)
 	})
 }

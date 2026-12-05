@@ -12,6 +12,7 @@ import (
 
 	"grabvault/internal/annotate"
 	"grabvault/internal/history"
+	"grabvault/internal/l10n"
 	"grabvault/internal/platform"
 )
 
@@ -112,7 +113,7 @@ func (e *Editor) saveDialog() (string, error) {
 			}
 		})
 	}
-	path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{Parent: e.win, Title: "保存截图", DefaultPath: "GrabVault-" + time.Now().Format("20060102-150405") + ".png", Filters: []mygo.FileFilter{{Name: "PNG 图片", Extensions: []string{"png"}}}})
+	path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{Parent: e.win, Title: l10n.T("保存截图"), DefaultPath: "GrabVault-" + time.Now().Format("20060102-150405") + ".png", Filters: []mygo.FileFilter{{Name: l10n.T("PNG 图片"), Extensions: []string{"png"}}}})
 	if owner != nil {
 		mygo.RunOnMain(func() {
 			if owner.closed {

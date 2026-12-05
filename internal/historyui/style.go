@@ -7,30 +7,9 @@ import (
 	"grabvault/internal/uikit"
 )
 
-// Keep the history palette local so capture and settings retain their own UI.
-var historyLightTheme = historyTheme(false)
-var historyDarkTheme = historyTheme(true)
-
-func historyTheme(dark bool) *ui.Theme {
-	t := ui.LightTheme()
-	if dark {
-		t = ui.DarkTheme()
-		t.Background, t.Surface = ui.Hex("#101114"), ui.Hex("#1a1c22")
-		t.SurfaceHover, t.SurfacePressed = ui.Hex("#242730"), ui.Hex("#2c303a")
-		t.Border, t.Text, t.TextMuted = ui.Hex("#2d3039"), ui.Hex("#eceef3"), ui.Hex("#9398a8")
-		t.Accent, t.AccentHover, t.AccentPressed = ui.Hex("#858bff"), ui.Hex("#979dff"), ui.Hex("#7379eb")
-	} else {
-		t.Background, t.Surface = ui.Hex("#f4f5f8"), ui.Hex("#ffffff")
-		t.SurfaceHover, t.SurfacePressed = ui.Hex("#eef0f5"), ui.Hex("#e5e8f0")
-		t.Border, t.Text, t.TextMuted = ui.Hex("#e0e3eb"), ui.Hex("#20232d"), ui.Hex("#747b8c")
-		t.Accent, t.AccentHover, t.AccentPressed = ui.Hex("#5b60e8"), ui.Hex("#4c51d4"), ui.Hex("#3f44bd")
-	}
-	t.InactiveAccent = t.Accent
-	t.AccentText = ui.Hex("#ffffff")
-	t.Selection, t.Focus = t.Accent.Alpha(.18), t.Accent.Alpha(.55)
-	t.Radius, t.FontSize = 9, 13
-	return t
-}
+// History and settings share the same appearance palette.
+var historyLightTheme = uikit.PanelTheme(false)
+var historyDarkTheme = uikit.PanelTheme(true)
 
 func historyPane(c *ui.Context, pane ui.Element) ui.Element {
 	t := c.Theme()

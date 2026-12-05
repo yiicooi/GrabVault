@@ -18,27 +18,30 @@ import (
 	"grabvault/internal/historyui"
 	"grabvault/internal/platform"
 	"grabvault/internal/settings"
+	"grabvault/internal/shortcut"
 )
 
 type App struct {
-	ctx           context.Context
-	cancel        context.CancelFunc
-	wg            sync.WaitGroup
-	runTask       func(func())
-	store         history.HistoryStore
-	source        clipboard.ClipboardSource
-	screens       platform.ScreenCapturer
-	win, dispatch *mygo.Window
-	tray          *mygo.Tray
-	settings      history.Settings
-	dir           string
-	monitor       *clipboard.Monitor
-	historyView   *historyui.Controller
-	capturer      *capture.Controller
-	preferences   *settings.Controller
-	lastWarning   time.Time
-	quitting      bool
-	idleEpoch     uint64
+	ctx               context.Context
+	cancel            context.CancelFunc
+	wg                sync.WaitGroup
+	runTask           func(func())
+	store             history.HistoryStore
+	source            clipboard.ClipboardSource
+	screens           platform.ScreenCapturer
+	win, dispatch     *mygo.Window
+	tray              *mygo.Tray
+	settings          history.Settings
+	dir               string
+	monitor           *clipboard.Monitor
+	historyView       *historyui.Controller
+	capturer          *capture.Controller
+	preferences       *settings.Controller
+	lastWarning       time.Time
+	quitting          bool
+	idleEpoch         uint64
+	mouseShortcuts    shortcut.Mouse
+	shortcutRecording bool
 }
 
 func DataDirectory() (string, error) {
@@ -54,7 +57,8 @@ func DataDirectory() (string, error) {
 
 func Run() error {
 	mygo.App.SetName("GrabVault")
-	mygo.App.SetVersion("0.3.20")
+	mygo.App.SetLanguages("zh-Hans", "en")
+	mygo.App.SetVersion("0.3.21")
 	if !mygo.App.RequestSingleInstanceLock() {
 		return nil
 	}
@@ -67,6 +71,7 @@ func Run() error {
 	defer cancel()
 	a := &App{ctx: ctx, cancel: cancel, source: clipboard.Native{}, screens: platform.Desktop{}, settings: history.DefaultSettings()}
 	a.initFeatures()
+	mygo.App.OnLocaleChanged(a.refreshLanguage)
 	mygo.App.OnSecondInstance(func([]string, string) {
 		log.Print("startup: second launch forwarded to the running instance")
 		if a.win != nil {
@@ -79,6 +84,7 @@ func Run() error {
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
 		cancel()
 		a.releaseDesktopTray()
+		a.mouseShortcuts.Close()
 		if a.monitor != nil {
 			a.monitor.Close()
 		}
@@ -116,6 +122,7 @@ func Run() error {
 					return
 				}
 				a.dir, a.store, a.settings = dir, store, settings
+				a.configureAppearance(settings)
 				a.initFeatures()
 				a.historyView.SetStatus("本地记录已开启")
 				a.setupDesktop()

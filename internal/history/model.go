@@ -59,6 +59,8 @@ type Query struct {
 }
 
 type Settings struct {
+	Theme                  string `json:"theme"`
+	Language               string `json:"language"`
 	HistoryShortcut        string `json:"historyShortcut"`
 	CaptureShortcut        string `json:"captureShortcut"`
 	Limit                  int64  `json:"limit"`
@@ -70,7 +72,7 @@ type Settings struct {
 }
 
 func DefaultSettings() Settings {
-	return Settings{HistoryShortcut: "Ctrl+Shift+V", CaptureShortcut: "Ctrl+Shift+A", Limit: DefaultLimit, KeepMonths: 3, HideMainOnCapture: true, HideOnBlur: true, CloseEditorAfterCopy: true, DefaultAnnotationWidth: 8}
+	return Settings{Theme: "system", Language: "zh-Hans", HistoryShortcut: "Ctrl+Shift+V", CaptureShortcut: "Ctrl+Shift+A", Limit: DefaultLimit, KeepMonths: 3, HideMainOnCapture: true, HideOnBlur: true, CloseEditorAfterCopy: true, DefaultAnnotationWidth: 8}
 }
 
 type CleanupCandidate struct{ ID, Used int64 }

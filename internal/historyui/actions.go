@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"grabvault/internal/history"
+	"grabvault/internal/l10n"
 	"grabvault/internal/uikit"
 )
 
@@ -38,9 +39,9 @@ func (a *Controller) pinEntry(e history.Entry) {
 }
 
 func (a *Controller) deleteEntry(e history.Entry) {
-	detail := "删除后无法恢复。\n“" + uikit.ShortText(e.Name, 70) + "”"
+	detail := l10n.T("删除后无法恢复。") + "\n“" + uikit.ShortText(e.Name, 70) + "”"
 	if e.Pinned || e.Favorite || e.Note != "" {
-		detail += "\n这条记录含有置顶、收藏或备注标记，仍要删除吗？"
+		detail += "\n" + l10n.T("这条记录含有置顶、收藏或备注标记，仍要删除吗？")
 	}
 	a.ask("删除这条记录？", detail, "确认删除", func() {
 		a.task(func() {

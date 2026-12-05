@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"grabvault/internal/history"
+	"grabvault/internal/l10n"
 	"grabvault/internal/ocr"
 	"grabvault/internal/uikit"
 )
@@ -242,23 +243,23 @@ func (s *ocrSession) sidebar(c *ui.Context, w, h float32) {
 	ui.Scroll(c.Key("ocr-sidebar-scroll")).Fill().MinHeight(0).Children(func() {
 		ui.Column(c).FillWidth().Height(max(320, h)).Padding(12).Gap(10).Background(c.Theme().Surface).Children(func() {
 			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "提取文字").FontSize(18).Bold().Grow(1)
+				ui.Text(c, l10n.T("提取文字")).FontSize(18).Bold().Grow(1)
 				tip := "收起侧栏 · Esc"
 				if s.running {
 					tip = "取消识别并收起侧栏 · Esc"
 				}
-				if uikit.IconAction(c, closeIcon, "收起文字侧栏", false, false).Tooltip(tip).Size(28, 28).Disabled(s.copying).Clicked() {
+				if uikit.IconAction(c, closeIcon, "收起文字侧栏", false, false).Tooltip(l10n.T(tip)).Size(28, 28).Disabled(s.copying).Clicked() {
 					s.back()
 				}
 			})
-			ui.Text(c, "识别自原始截图 · 忽略所有标注，包括马赛克").FontSize(11).MaxLines(3).TextColor(c.Theme().TextMuted)
-			ui.TextArea(c.Key("ocr-result"), &s.text).Label("识别结果").Placeholder("识别结果将显示在这里，可编辑后复制").FillWidth().Grow(1).MinHeight(60).AutoFocus().Disabled(s.running || s.copying)
-			ui.Text(c, s.message).Label("识别状态").FontSize(12).MaxLines(3).TextColor(c.Theme().TextMuted)
+			ui.Text(c, l10n.T("识别自原始截图 · 忽略所有标注，包括马赛克")).FontSize(11).MaxLines(3).TextColor(c.Theme().TextMuted)
+			ui.TextArea(c.Key("ocr-result"), &s.text).Label(l10n.T("识别结果")).Placeholder(l10n.T("识别结果将显示在这里，可编辑后复制")).FillWidth().Grow(1).MinHeight(60).AutoFocus().Disabled(s.running || s.copying)
+			ui.Text(c, l10n.T(s.message)).Label(l10n.T("识别状态")).FontSize(12).MaxLines(3).TextColor(c.Theme().TextMuted)
 			actions := func() {
-				if ui.Button(c, "重新识别").FillWidth().Grow(1).Disabled(s.running || s.copying || s.editor.busy).Clicked() {
+				if ui.Button(c, l10n.T("重新识别")).FillWidth().Grow(1).Disabled(s.running || s.copying || s.editor.busy).Clicked() {
 					s.start()
 				}
-				if ui.PrimaryButton(c, "复制文字").FillWidth().Grow(1).Disabled(s.running || s.copying || s.editor.busy || strings.TrimSpace(s.text) == "").Clicked() {
+				if ui.PrimaryButton(c, l10n.T("复制文字")).FillWidth().Grow(1).Disabled(s.running || s.copying || s.editor.busy || strings.TrimSpace(s.text) == "").Clicked() {
 					s.copyText()
 				}
 			}

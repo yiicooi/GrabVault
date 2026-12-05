@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"grabvault/internal/annotate"
+	"grabvault/internal/l10n"
 	"grabvault/internal/uikit"
 )
 
@@ -26,7 +27,7 @@ func (e *Editor) properties(c *ui.Context, narrow ...bool) {
 		for _, name := range []string{"红色", "蓝色", "黄色", "白色", "黑色"} {
 			markColor := annotationColors[name]
 			col := ui.RGB(markColor.R, markColor.G, markColor.B)
-			b := ui.Button(c.Key(name), "").Label(name).Tooltip(name).Size(button, 26).Padding(3).Radius(6).Disabled(e.busy)
+			b := ui.Button(c.Key(name), "").Label(l10n.T(name)).Tooltip(l10n.T(name)).Size(button, 26).Padding(3).Radius(6).Disabled(e.busy)
 			if e.color == name {
 				b = b.Background(c.Theme().Selection).Border(1, c.Theme().Accent)
 			}
@@ -38,7 +39,7 @@ func (e *Editor) properties(c *ui.Context, narrow ...bool) {
 				}
 			}
 		}
-		if ui.Select(c.Key("stroke-width"), &e.width, uikit.AnnotationWidths).Label("标注粗细").Tooltip("粗细 / 字号").Width(width).MinWidth(0).Height(30).Disabled(e.busy).Changed() && e.textEdit != nil {
+		if ui.Select(c.Key("stroke-width"), &e.width, uikit.AnnotationWidths).Label(l10n.T("标注粗细")).Tooltip(l10n.T("粗细 / 字号")).Width(width).MinWidth(0).Height(30).Disabled(e.busy).Changed() && e.textEdit != nil {
 			e.textEdit.mark.Width = e.newMark(image.Point{}).Width
 			e.textInput.Focus()
 		}
@@ -50,7 +51,7 @@ func (e *Editor) toolbar(c *ui.Context, compact bool) {
 	if compact {
 		height = 78
 	}
-	ui.Column(c.Key("editor-toolbar")).Label("截图工具栏").FillWidth().Height(height).Shrink(0).Padding(4, 6).Gap(4).Background(c.Theme().Surface).Border(1, c.Theme().Border).Radius(10).Children(func() {
+	ui.Column(c.Key("editor-toolbar")).Label(l10n.T("截图工具栏")).FillWidth().Height(height).Shrink(0).Padding(4, 6).Gap(4).Background(c.Theme().Surface).Border(1, c.Theme().Border).Radius(10).Children(func() {
 		ui.Row(c).FillWidth().Height(34).Gap(4).AlignItems(ui.Center).Children(func() {
 			for _, tool := range []struct {
 				kind  annotate.Tool
@@ -96,7 +97,7 @@ func (e *Editor) toolbar(c *ui.Context, compact bool) {
 			ui.Row(c).FillWidth().Height(30).AlignItems(ui.Center).Children(func() {
 				e.properties(c)
 				ui.Spacer(c)
-				ui.Text(c, "颜色 / 粗细").FontSize(11).TextColor(c.Theme().TextMuted)
+				ui.Text(c, l10n.T("颜色 / 粗细")).FontSize(11).TextColor(c.Theme().TextMuted)
 			})
 		}
 	})

@@ -2,6 +2,8 @@ package historyui
 
 import (
 	"github.com/egoist/mygo/ui"
+
+	"grabvault/internal/l10n"
 )
 
 // confirmation captures the target when the action is requested, so changing
@@ -25,7 +27,7 @@ func (a *Controller) confirmationView(c *ui.Context) {
 	}
 	request := a.confirmation
 	// Cancel is the default; Enter and Escape cannot accidentally delete data.
-	choice := ui.AlertDialog(c, &a.confirmOpen, request.title, request.detail, request.action, "取消")
+	choice := ui.AlertDialog(c, &a.confirmOpen, l10n.T(request.title), l10n.T(request.detail), l10n.T(request.action), l10n.T("取消"))
 	if choice == 0 {
 		a.confirmation = nil
 		request.run()

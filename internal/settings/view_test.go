@@ -20,6 +20,9 @@ func TestCaptureVisibilitySettingAndSettingsLayout(t *testing.T) {
 			}
 		}
 		if size[1] == 700 {
+			if err := tt.Click("截图设置"); err != nil {
+				t.Fatal(err)
+			}
 			if err := tt.Click("截图时隐藏主界面"); err != nil {
 				t.Fatal(err)
 			}
@@ -39,6 +42,7 @@ func TestCaptureVisibilitySettingAndSettingsLayout(t *testing.T) {
 
 func TestCopyCloseSettingCanBeToggled(t *testing.T) {
 	a := New(Config{})
+	a.section = "capture"
 	a.limitInput, a.settingsMonths = "500", "3"
 	tt := ui.NewTester(a.view, 580, 860)
 	if err := tt.Click("复制截图后关闭编辑器"); err != nil {
@@ -76,6 +80,7 @@ func TestAutoHideSettingCanBeToggled(t *testing.T) {
 
 func TestDefaultAnnotationWidthSetting(t *testing.T) {
 	a := New(Config{})
+	a.section = "capture"
 	a.limitInput, a.settingsMonths = "500", "3"
 	tt := ui.NewTester(a.view, 580, 860)
 	for _, want := range []int{16, 3} {

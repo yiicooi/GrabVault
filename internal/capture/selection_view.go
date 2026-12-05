@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"grabvault/internal/annotate"
+	"grabvault/internal/l10n"
 )
 
 func (s *selection) view(c *ui.Context, index int) {
@@ -24,7 +25,7 @@ func (s *selection) view(c *ui.Context, index int) {
 	// The toolbar is a sibling of the raw-input canvas so its buttons receive
 	// their own clicks instead of starting another selection gesture.
 	ui.Box(c).Fill().Children(func() {
-		ui.Box(c.Key("selection")).Label("截图选区画布").Fill().Focusable().AutoFocus().Cursor(cursor).Bind(&s.canvases[index]).Draw(func(p *ui.Painter, r ui.Rect) {
+		ui.Box(c.Key("selection")).Label(l10n.T("截图选区画布")).Fill().Focusable().AutoFocus().Cursor(cursor).Bind(&s.canvases[index]).Draw(func(p *ui.Painter, r ui.Rect) {
 			fit := annotate.FitImage(float64(r.W), float64(r.H), f.image.Bounds().Dx(), f.image.Bounds().Dy())
 			p.Image(f.bitmap, ui.Rect{X: r.X + float32(fit.X), Y: r.Y + float32(fit.Y), W: float32(fit.W), H: float32(fit.H)}, ui.FillBox)
 			shade := ui.RGBA(0, 0, 0, 0.55)

@@ -2,6 +2,8 @@ package uikit
 
 import (
 	"github.com/egoist/mygo/ui"
+
+	"grabvault/internal/l10n"
 )
 
 func ActionSVG(path string, filled bool) *ui.SVG {
@@ -29,7 +31,7 @@ func IconAction(c *ui.Context, icon *ui.SVG, label string, active, primary bool)
 	} else {
 		b = ui.Button(c, "")
 	}
-	b = b.Label(label).Tooltip(label).Size(38, 38).Padding(8).Radius(9)
+	b = b.Label(l10n.T(label)).Tooltip(l10n.T(label)).Size(38, 38).Padding(8).Radius(9)
 	if active {
 		b = b.Background(c.Theme().Selection).TextColor(c.Theme().Accent)
 	}

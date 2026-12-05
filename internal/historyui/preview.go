@@ -23,6 +23,7 @@ func (a *Controller) loadPreview(e history.Entry) {
 	gate := a.previewGate
 	a.previewID = e.ID
 	a.previewText = "正在读取…"
+	a.previewLoading, a.previewTruncated = true, false
 	a.previewImage = nil
 	a.previewCode, a.previewFiles, a.previewError = nil, nil, false
 	a.task(func() {
@@ -41,6 +42,7 @@ func (a *Controller) loadPreview(e history.Entry) {
 		var text string
 		var code *codePreview
 		var files []string
+		var textTruncated bool
 		if err == nil {
 			if content.Kind == history.Image {
 				bm, err = ui.DecodeBitmapScaled(content.Data, 1200)
@@ -56,8 +58,8 @@ func (a *Controller) loadPreview(e history.Entry) {
 				language, detected := codeinfo.Detect(text)
 				if detected || e.Category == history.Code {
 					code = prepareCode(text, language, truncated)
-				} else if truncated {
-					text += "\n\n（预览已截断，复制会保留完整内容）"
+				} else {
+					textTruncated = truncated
 				}
 			}
 		}
@@ -68,12 +70,14 @@ func (a *Controller) loadPreview(e history.Entry) {
 			if a.previewID != e.ID || a.previewVersion != version || (a.win != nil && a.win.IsDestroyed()) {
 				return
 			}
+			a.previewLoading = false
 			if err != nil {
 				a.previewText = "读取失败：" + err.Error()
 				a.previewError = true
 				return
 			}
 			a.previewText, a.previewImage = text, bm
+			a.previewTruncated = textTruncated
 			a.previewCode, a.previewFiles = code, files
 		})
 	})

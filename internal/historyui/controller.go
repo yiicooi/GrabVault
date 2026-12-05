@@ -50,6 +50,8 @@ type Controller struct {
 	previewCode               *codePreview
 	previewFiles              []string
 	previewError              bool
+	previewLoading            bool
+	previewTruncated          bool
 	codeWrap                  bool
 	previewCancel             context.CancelFunc
 	previewGate               chan struct{}
@@ -173,6 +175,7 @@ func (c *Controller) Release() {
 	c.loading = false
 	c.previewID, c.previewText, c.previewImage = 0, "", nil
 	c.previewCode, c.previewFiles, c.previewError = nil, nil, false
+	c.previewLoading, c.previewTruncated = false, false
 	c.search = ui.Handle{}
 }
 

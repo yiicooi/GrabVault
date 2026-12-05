@@ -3,6 +3,7 @@ package settings
 
 import (
 	"context"
+	"time"
 
 	"github.com/egoist/mygo"
 
@@ -27,6 +28,7 @@ type Config struct {
 	OpenCleanup       func()
 	Closed            func()
 	Blurred           func()
+	RecordingChanged  func(bool)
 }
 
 type Controller struct {
@@ -37,6 +39,11 @@ type Controller struct {
 	startup, saving                                  bool
 	opening                                          bool
 	status                                           string
+	section                                          string
+	recording                                        string
+	recordValue                                      string
+	ignoreRecordClick                                string
+	recordUntil                                      time.Time
 }
 
 func New(config Config) *Controller {
@@ -78,6 +85,9 @@ func New(config Config) *Controller {
 	if config.Blurred == nil {
 		config.Blurred = func() {}
 	}
+	if config.RecordingChanged == nil {
+		config.RecordingChanged = func(bool) {}
+	}
 	return &Controller{config: config, draft: config.Current()}
 }
 func (c *Controller) notice(message string, warn bool) {
@@ -100,6 +110,7 @@ func (c *Controller) Active() bool  { return c.opening || c.Visible() }
 func (c *Controller) Opening() bool { return c.opening }
 
 func (c *Controller) Release() {
+	c.stopRecording(false)
 	if c.win != nil && !c.win.IsDestroyed() {
 		c.win.Destroy()
 	}

@@ -26,10 +26,10 @@ func (a *Controller) Open() {
 	a.settingsMonths = strconv.Itoa(a.config.Current().KeepMonths)
 	a.annotationWidthInput = strconv.Itoa(a.config.Current().DefaultAnnotationWidth)
 	a.startup = mygo.App.OpenAtLogin()
-	a.win = mygo.NewWindow(mygo.WindowOptions{Title: "GrabVault · 设置", Width: 580, Height: 700, MinWidth: 520, MinHeight: 570, Content: ui.View(a.view)})
+	a.win = mygo.NewWindow(mygo.WindowOptions{Title: a.tr(nil, "GrabVault · 设置"), Width: 680, Height: 700, MinWidth: 520, MinHeight: 570, Content: ui.View(a.view)})
 	uikit.SetWindowIcon(a.win)
-	a.win.OnClosed(a.config.Closed)
-	a.win.OnBlur(a.config.Blurred)
+	a.win.OnClosed(func() { a.stopRecording(false); a.config.Closed() })
+	a.win.OnBlur(func() { a.stopRecording(false); a.config.Blurred() })
 	// Finish showing while opening is still true, so the main window's blur
 	// handler sees the settings transition and does not compete for focus.
 	a.win.Show()

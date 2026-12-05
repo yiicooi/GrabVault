@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"grabvault/internal/codeinfo"
+	"grabvault/internal/l10n"
 )
 
 const codePreviewLines = 2000
@@ -103,12 +104,12 @@ type codeScrollKey struct {
 func (a *Controller) codePreviewView(c *ui.Context) {
 	p, t := a.previewCode, c.Theme()
 	ui.Row(c).Padding(0, 18, 8, 18).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, fmt.Sprintf("%s · %d 行", p.language, p.lines)).FontSize(11).TextColor(t.TextMuted).SingleLine().Grow(1).MinWidth(0)
+		ui.Text(c, fmt.Sprintf(l10n.T("%s · %d 行"), p.language, p.lines)).FontSize(11).TextColor(t.TextMuted).SingleLine().Grow(1).MinWidth(0)
 		label := "开启换行"
 		if a.codeWrap {
 			label = "关闭换行"
 		}
-		if ui.Button(c, label).Label("切换代码换行").Height(26).PaddingX(8).FontSize(11).Clicked() {
+		if ui.Button(c, l10n.T(label)).Label(l10n.T("切换代码换行")).Height(26).PaddingX(8).FontSize(11).Clicked() {
 			a.codeWrap = !a.codeWrap
 		}
 	})
@@ -119,17 +120,17 @@ func (a *Controller) codePreviewView(c *ui.Context) {
 	} else {
 		scroll = ui.ScrollBoth(c.Key(key))
 	}
-	scroll.Label("代码预览滚动区").Grow(1).Basis(0).MinHeight(0).Padding(4, 18, 16, 18).Children(func() {
+	scroll.Label(l10n.T("代码预览滚动区")).Grow(1).Basis(0).MinHeight(0).Padding(4, 18, 16, 18).Children(func() {
 		spans := p.light
 		if t.Dark {
 			spans = p.dark
 		}
-		code := ui.RichText(c, spans...).Label("代码内容预览").Font("monospace").FontSize(13).LineHeight(1.6).Selectable()
+		code := ui.RichText(c, spans...).Label(l10n.T("代码内容预览")).Font("monospace").FontSize(13).LineHeight(1.6).Selectable()
 		if !a.codeWrap {
 			code.NoWrap()
 		}
 	})
 	if p.truncated {
-		ui.Text(c, "预览已截断，复制会保留完整内容").FontSize(11).TextColor(t.TextMuted).Padding(8, 18).MaxLines(2)
+		ui.Text(c, l10n.T("预览已截断，复制会保留完整内容")).FontSize(11).TextColor(t.TextMuted).Padding(8, 18).MaxLines(2)
 	}
 }

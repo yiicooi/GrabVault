@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"grabvault/internal/annotate"
+	"grabvault/internal/l10n"
 )
 
 type textEdit struct {
@@ -99,7 +100,7 @@ func (e *Editor) inlineText(c *ui.Context, fit annotate.Fit, canvasW, canvasH fl
 	width := max(1, min(canvasW-x, max(170, float32(bounds.Dx())*float32(fit.Scale)+20)))
 	height := max(1, min(canvasH-y, max(42, lineHeight*float32(strings.Count(m.Text, "\n")+1)+10)))
 	col := ui.RGB(m.Color.R, m.Color.G, m.Color.B)
-	ui.TextAreaBase(c.Key(e.textSession), &e.text).Label("图中文字编辑框").Bind(&e.textInput).Placeholder("输入文字…").Absolute().Left(x).Top(y).Size(width, height).MinWidth(0).MinHeight(0).Padding(4).FontSize(fontSize).FixedLineHeight(lineHeight).NoWrap().Scrollbars(false).TextColor(col).CaretColor(col).Background(ui.RGBA(0, 0, 0, 0)).Border(1, c.Theme().Accent).Radius(3).AutoFocus().Disabled(e.busy).ObserveInput(func(ev ui.InputEvent) {
+	ui.TextAreaBase(c.Key(e.textSession), &e.text).Label(l10n.T("图中文字编辑框")).Bind(&e.textInput).Placeholder(l10n.T("输入文字…")).Absolute().Left(x).Top(y).Size(width, height).MinWidth(0).MinHeight(0).Padding(4).FontSize(fontSize).FixedLineHeight(lineHeight).NoWrap().Scrollbars(false).TextColor(col).CaretColor(col).Background(ui.RGBA(0, 0, 0, 0)).Border(1, c.Theme().Accent).Radius(3).AutoFocus().Disabled(e.busy).ObserveInput(func(ev ui.InputEvent) {
 		if ev.Kind == ui.InputCompose {
 			e.textComposing = ev.Text != ""
 		}
@@ -122,7 +123,7 @@ func (e *Editor) inlineText(c *ui.Context, fit annotate.Fit, canvasW, canvasH fl
 	}
 	handleX, handleY = max(0, min(canvasW-22, handleX)), max(0, min(canvasH-22, handleY))
 	var handle ui.Handle
-	ui.Box(c.Key("text-move")).Label("拖动文字").Tooltip("按住拖动以移动文字").Bind(&handle).Absolute().Left(handleX).Top(handleY).Size(22, 22).Padding(3).Background(c.Theme().Surface).Border(1, c.Theme().Accent).Radius(4).Cursor(ui.CursorMove).KeepFocus().Disabled(e.busy).HandleInput(func(ev ui.InputEvent) bool {
+	ui.Box(c.Key("text-move")).Label(l10n.T("拖动文字")).Tooltip(l10n.T("按住拖动以移动文字")).Bind(&handle).Absolute().Left(handleX).Top(handleY).Size(22, 22).Padding(3).Background(c.Theme().Surface).Border(1, c.Theme().Accent).Radius(4).Cursor(ui.CursorMove).KeepFocus().Disabled(e.busy).HandleInput(func(ev ui.InputEvent) bool {
 		bounds := handle.Bounds(c)
 		return e.moveText(ev, ui.Point{X: bounds.X + ev.X, Y: bounds.Y + ev.Y}, fit.Scale)
 	}).Children(func() { ui.Icon(c, moveTextIcon).FontSize(16).TextColor(c.Theme().Accent) })
