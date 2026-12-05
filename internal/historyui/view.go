@@ -56,9 +56,7 @@ func (a *Controller) historyHeader(c *ui.Context) {
 	t := c.Theme()
 	ui.Row(c).Padding(16, 20, 12, 20).Gap(16).AlignItems(ui.Center).Children(func() {
 		ui.Row(c).Gap(9).Shrink(0).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(28, 28).Radius(8).Center().Gradient(ui.Hex("#f43e4f"), ui.Hex("#c71831"), 135).Children(func() {
-				ui.Icon(c, uikit.CopyIcon).FontSize(17).TextColor(ui.Hex("#ffffff"))
-			})
+			uikit.BrandIcon(c, 28)
 			ui.Text(c, "GrabVault").FontSize(18).FontWeight(700).LetterSpacing(-.3)
 		})
 		a.historyCollections(c)

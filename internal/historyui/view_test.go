@@ -17,7 +17,7 @@ func TestHistoryViewLayout(t *testing.T) {
 	a.counts = history.CategoryCounts{history.Words: 1, history.Pictures: 1}
 	for _, size := range [][2]int{{1000, 680}, {800, 500}} {
 		tt := ui.NewTester(a.view, size[0], size[1])
-		for _, label := range []string{"GrabVault", "区域截图", "全屏截图", "设置", "按月份清理", "搜索历史", "全部记录", "筛选收藏", "筛选备注", "筛选置顶", "历史列表面板", "内容预览面板", "复制内容", "取消收藏", "取消置顶", "编辑备注", "删除记录"} {
+		for _, label := range []string{"GrabVault", "GrabVault 图标", "区域截图", "全屏截图", "设置", "按月份清理", "搜索历史", "全部记录", "筛选收藏", "筛选备注", "筛选置顶", "历史列表面板", "内容预览面板", "复制内容", "取消收藏", "取消置顶", "编辑备注", "删除记录"} {
 			r, ok := tt.Find(label)
 			if !ok || r.X < 0 || r.Y < 0 || r.X+r.W > float32(size[0])+1 || r.Y+r.H > float32(size[1])+1 {
 				t.Fatalf("%q clipped at %v: %+v %t", label, size, r, ok)

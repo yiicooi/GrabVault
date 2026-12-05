@@ -64,12 +64,13 @@ type Settings struct {
 	Limit                  int64  `json:"limit"`
 	KeepMonths             int    `json:"keepMonths"`
 	HideMainOnCapture      bool   `json:"hideMainOnCapture"`
+	HideOnBlur             bool   `json:"hideOnBlur"`
 	CloseEditorAfterCopy   bool   `json:"closeEditorAfterCopy"`
 	DefaultAnnotationWidth int    `json:"defaultAnnotationWidth"`
 }
 
 func DefaultSettings() Settings {
-	return Settings{HistoryShortcut: "Ctrl+Shift+V", CaptureShortcut: "Ctrl+Shift+A", Limit: DefaultLimit, KeepMonths: 3, HideMainOnCapture: true, CloseEditorAfterCopy: true, DefaultAnnotationWidth: 8}
+	return Settings{HistoryShortcut: "Ctrl+Shift+V", CaptureShortcut: "Ctrl+Shift+A", Limit: DefaultLimit, KeepMonths: 3, HideMainOnCapture: true, HideOnBlur: true, CloseEditorAfterCopy: true, DefaultAnnotationWidth: 8}
 }
 
 type CleanupCandidate struct{ ID, Used int64 }

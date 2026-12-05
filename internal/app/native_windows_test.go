@@ -176,7 +176,7 @@ func TestWindowsHistoryRemainsAccessibleBeforeTrayStartup(t *testing.T) {
 	})
 }
 
-func TestWindowsSettingsKeepsHistoryVisible(t *testing.T) {
+func TestWindowsSettingsFocusAndIndependentHistoryRelease(t *testing.T) {
 	a := testApp
 	var other *mygo.Window
 	mygo.RunOnMain(func() {
@@ -202,22 +202,94 @@ func TestWindowsSettingsKeepsHistoryVisible(t *testing.T) {
 		if !a.win.IsVisible() || a.win.IsDestroyed() {
 			t.Error("opening settings hid or released the history window")
 		}
+	})
+	// Leaving settings for an unrelated foreground window must re-check
+	// history even though history itself was already unfocused.
+	mygo.RunOnMain(func() { other.Show(); other.Focus() })
+	waitWindows(t, other.IsFocused)
+	waitWindows(t, func() bool { return !a.win.IsVisible() })
+	waitWindows(t, func() bool { return a.win.IsDestroyed() })
+	mygo.RunOnMain(func() {
+		if !a.preferences.Visible() || a.preferences.Window().IsDestroyed() {
+			t.Error("history release destroyed the visible settings window or draft")
+		}
+		a.show()
+	})
+	waitWindows(t, a.win.IsFocused)
+	mygo.RunOnMain(a.preferences.Open)
+	waitWindows(t, func() bool { return a.preferences.Window().IsFocused() })
+	mygo.RunOnMain(func() {
+		if !a.win.IsVisible() {
+			t.Error("switching back to settings hid history")
+		}
 		a.win.Focus()
+	})
+	waitWindows(t, a.win.IsFocused)
+	mygo.RunOnMain(other.Focus)
+	waitWindows(t, func() bool { return !a.win.IsVisible() })
+}
+
+func TestWindowsAutoHideCanBeDisabledWithoutDisablingExplicitHide(t *testing.T) {
+	a := testApp
+	var other *mygo.Window
+	var previous history.Settings
+	mygo.RunOnMain(func() {
+		previous = a.settings
+		a.settings.HideOnBlur = false
+		other = mygo.NewWindow(mygo.WindowOptions{Title: "GrabVault · 自动隐藏开关测试", Width: 300, Height: 200, Hidden: true})
+		a.show()
+	})
+	defer mygo.RunOnMain(func() {
+		a.settings = previous
+		a.show()
+		other.Destroy()
 	})
 	waitWindows(t, a.win.IsFocused)
 	mygo.RunOnMain(func() { other.Show(); other.Focus() })
 	waitWindows(t, other.IsFocused)
+	time.Sleep(idleReleaseDelay + 200*time.Millisecond)
 	mygo.RunOnMain(func() {
-		if !a.win.IsVisible() {
-			t.Error("history hid on blur while settings remained open")
+		if !a.win.IsVisible() || a.win.IsDestroyed() {
+			t.Error("disabled auto-hide still hid or released history")
 		}
-		a.preferences.Window().Close()
+		a.win.Close()
 	})
-	waitWindows(t, func() bool { return !a.preferences.Active() })
-	mygo.RunOnMain(func() { a.win.Focus() })
+	waitWindows(t, func() bool { return a.win.IsDestroyed() })
+}
+
+func TestWindowsQueuedBlurDoesNotHideRefocusedHistoryOrOwnedWindow(t *testing.T) {
+	a := testApp
+	var other, owned *mygo.Window
+	mygo.RunOnMain(func() {
+		a.show()
+		other = mygo.NewWindow(mygo.WindowOptions{Title: "GrabVault · 过期失焦测试", Width: 300, Height: 200, Hidden: true})
+		owned = mygo.NewWindow(mygo.WindowOptions{Title: "GrabVault · 子窗口焦点测试", Width: 300, Height: 200, Hidden: true, Parent: a.win})
+	})
+	defer mygo.RunOnMain(func() { a.show(); owned.Destroy(); other.Destroy() })
 	waitWindows(t, a.win.IsFocused)
-	mygo.RunOnMain(other.Focus)
-	waitWindows(t, func() bool { return !a.win.IsVisible() })
+	mygo.RunOnMain(func() {
+		other.Show()
+		other.Focus()
+		a.win.Focus()
+	})
+	waitWindows(t, a.win.IsFocused)
+	// Queue behind blur callbacks so the assertion observes their result.
+	done := make(chan struct{})
+	a.win.Update(func() {
+		if !a.win.IsVisible() {
+			t.Error("an old blur hid the refocused history window")
+		}
+		owned.Show()
+		owned.Focus()
+		close(done)
+	})
+	<-done
+	waitWindows(t, owned.IsFocused)
+	mygo.RunOnMain(func() {
+		if !a.historyOwnsFocus() || !a.win.IsVisible() {
+			t.Error("owned window was treated as an unrelated app")
+		}
+	})
 }
 
 func TestWindowsIdleReleaseWaitsForEditorRestore(t *testing.T) {

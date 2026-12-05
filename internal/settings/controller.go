@@ -26,6 +26,7 @@ type Config struct {
 	CaptureActive     func() bool
 	OpenCleanup       func()
 	Closed            func()
+	Blurred           func()
 }
 
 type Controller struct {
@@ -74,6 +75,9 @@ func New(config Config) *Controller {
 	if config.Closed == nil {
 		config.Closed = func() {}
 	}
+	if config.Blurred == nil {
+		config.Blurred = func() {}
+	}
 	return &Controller{config: config, draft: config.Current()}
 }
 func (c *Controller) notice(message string, warn bool) {
@@ -92,7 +96,8 @@ func (c *Controller) Busy() bool           { return c.saving }
 func (c *Controller) Visible() bool        { return c.win != nil && !c.win.IsDestroyed() && c.win.IsVisible() }
 
 // Active also covers native focus changes during initial window creation.
-func (c *Controller) Active() bool { return c.opening || c.Visible() }
+func (c *Controller) Active() bool  { return c.opening || c.Visible() }
+func (c *Controller) Opening() bool { return c.opening }
 
 func (c *Controller) Release() {
 	if c.win != nil && !c.win.IsDestroyed() {

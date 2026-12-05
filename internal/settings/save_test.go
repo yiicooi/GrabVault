@@ -34,8 +34,9 @@ func TestSaveSettingsAppliesOnlyAfterPersistence(t *testing.T) {
 			c.limitInput, c.settingsMonths = "250", "6"
 			c.draft.HistoryShortcut = "  Ctrl+Alt+V  "
 			c.draft.DefaultAnnotationWidth = 12
+			c.draft.HideOnBlur = false
 			c.save()
-			if c.saving || len(store.saved) != 1 || store.saved[0].Limit != 250_000_000 || store.saved[0].KeepMonths != 6 || store.saved[0].HistoryShortcut != "Ctrl+Alt+V" || store.saved[0].DefaultAnnotationWidth != 12 {
+			if c.saving || len(store.saved) != 1 || store.saved[0].Limit != 250_000_000 || store.saved[0].KeepMonths != 6 || store.saved[0].HistoryShortcut != "Ctrl+Alt+V" || store.saved[0].DefaultAnnotationWidth != 12 || store.saved[0].HideOnBlur {
 				t.Fatalf("save lost draft data: %+v", store.saved)
 			}
 			if fail {

@@ -13,6 +13,7 @@ import (
 
 	"grabvault/internal/annotate"
 	"grabvault/internal/history"
+	"grabvault/internal/uikit"
 )
 
 type Editor struct {
@@ -54,6 +55,7 @@ func (a *Controller) openEditor(im image.Image, area image.Rectangle, restore []
 	display := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
 	w, h := editorWindowSize(doc.Base.Bounds().Dx(), doc.Base.Bounds().Dy(), display)
 	e.win = mygo.NewWindow(mygo.WindowOptions{Title: "GrabVault · 截图标注", Width: w, Height: h, UseContentSize: true, X: display.WorkArea.X + (display.WorkArea.Width-w)/2, Y: display.WorkArea.Y + (display.WorkArea.Height-h)/2, MinWidth: 416, MinHeight: 128, Content: ui.View(e.view)})
+	uikit.SetWindowIcon(e.win)
 	e.win.OnClosed(func() {
 		restore := e.returnWindows
 		e.release()

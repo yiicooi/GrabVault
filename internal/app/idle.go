@@ -13,7 +13,8 @@ const idleReleaseDelay = 2 * time.Second
 func (a *App) scheduleIdleRelease() {
 	// Until desktop startup succeeds, this window is the only way back into
 	// the app. In particular, the installer can take focus during first launch.
-	if !a.hasTray() {
+	win := a.win
+	if !a.hasTray() || win == nil || win.IsDestroyed() || win.IsVisible() {
 		return
 	}
 	a.idleEpoch++
@@ -27,15 +28,16 @@ func (a *App) scheduleIdleRelease() {
 		case <-timer.C:
 		}
 		a.update(func() {
-			if epoch != a.idleEpoch || a.quitting || !a.hasTray() || a.capturer.Active() || a.preferences.Busy() || a.win == nil || a.win.IsVisible() {
-				return
-			}
-			if a.preferences.Active() {
+			if epoch != a.idleEpoch || a.win != win || win.IsDestroyed() || a.quitting || !a.hasTray() || a.capturer.Active() || a.preferences.Busy() || win.IsVisible() {
 				return
 			}
 			a.historyView.Release()
-			a.win.Destroy()
-			a.preferences.Release()
+			win.Destroy()
+			// A visible settings window owns its draft and renderer independently.
+			// Keeping it open must not retain the hidden history surface.
+			if !a.preferences.Active() {
+				a.preferences.Release()
+			}
 			// Return now-unused screenshot/renderer Go buffers to the OS once
 			// on entering idle, rather than forcing collections while editing.
 			a.task(debug.FreeOSMemory)

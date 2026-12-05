@@ -40,9 +40,16 @@ func (a *App) initFeatures() {
 		Changed: func(next history.Settings) {
 			a.applySettings(next)
 			a.historyView.Reload()
+			a.hideHistoryOnBlur()
+			a.scheduleIdleRelease()
 		},
 		Notice: a.notice, CaptureActive: active,
-		OpenCleanup: func() { a.historyView.OpenCleanup() }, Closed: a.scheduleIdleRelease,
+		OpenCleanup: func() { a.historyView.OpenCleanup() },
+		Blurred:     a.hideHistoryOnBlur,
+		Closed: func() {
+			a.hideHistoryOnBlur()
+			a.scheduleIdleRelease()
+		},
 	})
 	a.capturer = capture.New(capture.Config{
 		Context: a.ctx, Store: a.store, Clipboard: a.source, Screens: a.screens,

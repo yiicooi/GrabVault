@@ -37,10 +37,32 @@ var (
 	isFormatAvailable = user32.NewProc("IsClipboardFormatAvailable")
 	clipboardSequence = user32.NewProc("GetClipboardSequenceNumber")
 	windowVisible     = user32.NewProc("IsWindowVisible")
+	foregroundWindow  = user32.NewProc("GetForegroundWindow")
+	windowOwner       = user32.NewProc("GetWindow")
 	dwmSetAttribute   = dwmapi.NewProc("DwmSetWindowAttribute")
 	dwmComposition    = dwmapi.NewProc("DwmIsCompositionEnabled")
 	dwmFlush          = dwmapi.NewProc("DwmFlush")
 )
+
+// WindowFamilyFocused includes native owned dialogs and menus, whose HWNDs
+// need not appear in MyGo's window list. Unrelated foreground windows are left
+// alone; this only reads ownership and never activates a window.
+func WindowFamilyFocused(roots []uintptr) bool {
+	window, _, _ := foregroundWindow.Call()
+	for window != 0 {
+		for _, root := range roots {
+			if root != 0 && window == root {
+				return true
+			}
+		}
+		owner, _, _ := windowOwner.Call(window, 4) // GW_OWNER
+		if owner == window {
+			break
+		}
+		window = owner
+	}
+	return false
+}
 
 // DisableCaptureTransitions is called on the UI thread before Hide. It only
 // changes our own windows, and leaves normal show animations enabled afterward.

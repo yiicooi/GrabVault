@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"grabvault/internal/history"
+	"grabvault/internal/uikit"
 )
 
 func (a *Controller) Open() {
@@ -26,7 +27,9 @@ func (a *Controller) Open() {
 	a.annotationWidthInput = strconv.Itoa(a.config.Current().DefaultAnnotationWidth)
 	a.startup = mygo.App.OpenAtLogin()
 	a.win = mygo.NewWindow(mygo.WindowOptions{Title: "GrabVault · 设置", Width: 580, Height: 700, MinWidth: 520, MinHeight: 570, Content: ui.View(a.view)})
+	uikit.SetWindowIcon(a.win)
 	a.win.OnClosed(a.config.Closed)
+	a.win.OnBlur(a.config.Blurred)
 	// Finish showing while opening is still true, so the main window's blur
 	// handler sees the settings transition and does not compete for focus.
 	a.win.Show()

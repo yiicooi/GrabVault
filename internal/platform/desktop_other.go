@@ -18,3 +18,7 @@ func ClipboardConcealed() bool                                        { return f
 func ClipboardSequence() uint64                                       { return 0 }
 func DisableCaptureTransitions([]uintptr) (func(), error)             { return func() {}, nil }
 func SettleCapture(ctx context.Context, _ []uintptr) error            { return ctx.Err() }
+
+// MyGo focus and parent relationships cover the non-Windows UI. Windows also
+// needs to recognize native owned windows that are not registered with MyGo.
+func WindowFamilyFocused([]uintptr) bool { return false }

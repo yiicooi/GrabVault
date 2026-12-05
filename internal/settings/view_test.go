@@ -56,6 +56,24 @@ func TestCopyCloseSettingCanBeToggled(t *testing.T) {
 	testutil.WritePreview(t, tt.Image(), "settings-capture-copy.png")
 }
 
+func TestAutoHideSettingCanBeToggled(t *testing.T) {
+	a := New(Config{})
+	a.limitInput, a.settingsMonths = "500", "3"
+	tt := ui.NewTester(a.view, 520, 570)
+	if !a.draft.HideOnBlur {
+		t.Fatal("auto-hide should be enabled by default")
+	}
+	for _, want := range []bool{false, true} {
+		if err := tt.Click("失焦自动隐藏"); err != nil {
+			t.Fatal(err)
+		}
+		if a.draft.HideOnBlur != want {
+			t.Fatal("auto-hide checkbox did not update the draft")
+		}
+	}
+	testutil.WritePreview(t, tt.Image(), "settings-autohide.png")
+}
+
 func TestDefaultAnnotationWidthSetting(t *testing.T) {
 	a := New(Config{})
 	a.limitInput, a.settingsMonths = "500", "3"

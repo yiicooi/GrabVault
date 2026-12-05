@@ -157,7 +157,7 @@ go run ./cmd/package
 
 ## 图标生成
 
-应用、托盘和安装包共用红色剪刀与复制纸张组合图标。几何源文件为 [internal/branding/icon.go](../internal/branding/icon.go)，发布 PNG 为 [resources/icon.png](../resources/icon.png)。
+主界面标识、窗口标题栏与任务栏、托盘和安装包共用红色剪刀与复制纸张组合图标。几何源文件为 [internal/branding/icon.go](../internal/branding/icon.go)，发布 PNG 为 [resources/icon.png](../resources/icon.png)，`mygo.json` 显式指定该打包图标。[uikit/branding.go](../internal/uikit/branding.go) 为界面和运行时窗口提供同源图标，因此直接 `go run` 的窗口也有正确标识。
 
 修改几何代码后，重新生成图标并构建应用：
 
@@ -197,7 +197,7 @@ go test -tags integration -p 1 ./internal/platform ./internal/historyui ./intern
 - `platform`：显示器采集与物理坐标。
 - `historyui`：原生备注、收藏和删除确认。
 - `capture`：选区、标注、复制、PNG 导出和窗口恢复。
-- `app`：历史监听、托盘、失焦隐藏、设置期间保留主界面、休眠恢复与跨模块刷新。
+- `app`：历史监听、托盘、失焦自动隐藏开关、历史与设置的焦点切换、隐藏历史的独立释放、休眠恢复与跨模块刷新。
 
 每个原生界面测试包启动独立的 MyGo 事件循环。`-p 1` 让它们依次运行，避免多个测试进程争用窗口焦点。测试使用临时数据库、内存剪贴板和合成画面，不修改系统剪贴板；平台采集测试在内存中验证真实采集，可见性测试仅读取本程序测试窗口内的 80×80 区域，不保存或上传图像。
 

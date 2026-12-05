@@ -33,6 +33,8 @@ func (a *Controller) form(c *ui.Context) {
 	ui.Text(c, "剪贴板历史保存在本机，普通存储，不加密。").TextColor(t.TextMuted)
 	ui.Text(c, "打开历史的快捷键")
 	ui.TextInput(c, &a.draft.HistoryShortcut).FillWidth()
+	ui.Checkbox(c, &a.draft.HideOnBlur, "失焦自动隐藏").Disabled(a.saving)
+	ui.Text(c, "切换到其他应用时收起历史窗口；关闭后可保持展开，方便整理记录。").MaxLines(2).FontSize(12).TextColor(t.TextMuted)
 	ui.Text(c, "区域截图的快捷键")
 	ui.TextInput(c, &a.draft.CaptureShortcut).FillWidth()
 	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() { ui.Text(c, "历史容量（MB）"); ui.TextInput(c, &a.limitInput).Width(110) })
