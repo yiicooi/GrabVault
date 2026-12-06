@@ -30,6 +30,29 @@ try {
     if ($SkipInstaller) { $buildArgs += "-skip-installer" }
     & go @buildArgs
     if ($LASTEXITCODE -ne 0) { throw "MyGo build failed" }
+    # The updater runs a copy before opening SQLite or initializing the UI.
+    # It must start without DLLs or OCR resources next to that copy.
+    $helperProbeRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("GrabVault-helper-check-" + [guid]::NewGuid().ToString("N"))
+    try {
+        [void](New-Item -ItemType Directory -Path $helperProbeRoot)
+        $helperProbeExe = Join-Path $helperProbeRoot "GrabVault-update-helper.exe"
+        Copy-Item -LiteralPath "dist/windows-amd64/GrabVault.exe" -Destination $helperProbeExe
+        $helperProbeInfo = [System.Diagnostics.ProcessStartInfo]::new($helperProbeExe)
+        $helperProbeInfo.Arguments = "--grabvault-apply-update"
+        $helperProbeInfo.UseShellExecute = $false
+        $helperProbeInfo.CreateNoWindow = $true
+        $helperProbe = [System.Diagnostics.Process]::Start($helperProbeInfo)
+        if (-not $helperProbe.WaitForExit(10000)) {
+            $helperProbe.Kill()
+            $helperProbe.WaitForExit()
+            throw "Update helper did not exit for an incomplete command"
+        }
+        if ($helperProbe.ExitCode -ne 1) { throw "Update helper could not start independently of application resources" }
+        $helperProbe.Dispose()
+        Write-Host "Update helper entry-point smoke test passed"
+    } finally {
+        if (Test-Path -LiteralPath $helperProbeRoot) { Remove-Item -LiteralPath $helperProbeRoot -Recurse -Force }
+    }
     $packageArgs = @("run", "./cmd/package")
     if ($PrepareRelease) { $packageArgs += @("-release-dir", "dist/windows-release") }
     & go @packageArgs

@@ -7,7 +7,9 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"grabvault/internal/branding"
 	"grabvault/internal/history"
+	"grabvault/internal/update"
 )
 
 type Store interface {
@@ -29,24 +31,57 @@ type Config struct {
 	Closed            func()
 	Blurred           func()
 	RecordingChanged  func(bool)
+	PreviewAppearance func(history.Settings)
+	AppearanceSaved   func(history.Settings)
+	Version           string
+	UpdateMode        update.Mode
+	Updates           update.Service
+	InstallUpdate     func(context.Context, update.Package) error
+	QuitForUpdate     func()
+	Quitting          func() bool
+	OpenRelease       func(string) error
 }
 
 type Controller struct {
-	config                                           Config
-	win                                              *mygo.Window
-	draft                                            history.Settings
-	limitInput, annotationWidthInput, settingsMonths string
-	startup, saving                                  bool
-	opening                                          bool
-	status                                           string
-	section                                          string
-	recording                                        string
-	recordValue                                      string
-	ignoreRecordClick                                string
-	recordUntil                                      time.Time
+	config                                              Config
+	win                                                 *mygo.Window
+	draft                                               history.Settings
+	limitInput, annotationWidthInput, settingsMonths    string
+	startup, saving                                     bool
+	appearanceSaving                                    bool
+	appearanceRevision                                  uint64
+	opening                                             bool
+	status                                              string
+	section                                             string
+	recording                                           string
+	recordValue                                         string
+	ignoreRecordClick                                   string
+	recordUntil                                         time.Time
+	updateCancel                                        context.CancelFunc
+	updateRevision                                      uint64
+	updateChecking, updateDownloading, updateInstalling bool
+	updateRelease                                       *update.Release
+	updatePackage                                       update.Package
+	updateProgress                                      update.Progress
+	updateStatus                                        string
 }
 
 func New(config Config) *Controller {
+	if config.Version == "" {
+		config.Version = branding.Version
+	}
+	if config.OpenRelease == nil {
+		config.OpenRelease = mygo.Shell.OpenExternal
+	}
+	if config.Quitting == nil {
+		config.Quitting = func() bool { return false }
+	}
+	if config.QuitForUpdate == nil {
+		config.QuitForUpdate = func() {}
+	}
+	if config.InstallUpdate == nil {
+		config.InstallUpdate = update.Install
+	}
 	if config.Context == nil {
 		config.Context = context.Background()
 	}
@@ -88,6 +123,12 @@ func New(config Config) *Controller {
 	if config.RecordingChanged == nil {
 		config.RecordingChanged = func(bool) {}
 	}
+	if config.PreviewAppearance == nil {
+		config.PreviewAppearance = func(history.Settings) {}
+	}
+	if config.AppearanceSaved == nil {
+		config.AppearanceSaved = func(history.Settings) {}
+	}
 	return &Controller{config: config, draft: config.Current()}
 }
 func (c *Controller) notice(message string, warn bool) {
@@ -102,7 +143,8 @@ func (c *Controller) report(err error) {
 	}
 }
 func (c *Controller) Window() *mygo.Window { return c.win }
-func (c *Controller) Busy() bool           { return c.saving }
+func (c *Controller) Busy() bool           { return c.saving || c.appearanceSaving || c.updateInstalling }
+func (c *Controller) Installing() bool     { return c.updateInstalling }
 func (c *Controller) Visible() bool        { return c.win != nil && !c.win.IsDestroyed() && c.win.IsVisible() }
 
 // Active also covers native focus changes during initial window creation.
@@ -110,6 +152,7 @@ func (c *Controller) Active() bool  { return c.opening || c.Visible() }
 func (c *Controller) Opening() bool { return c.opening }
 
 func (c *Controller) Release() {
+	c.cancelUpdate()
 	c.stopRecording(false)
 	if c.win != nil && !c.win.IsDestroyed() {
 		c.win.Destroy()

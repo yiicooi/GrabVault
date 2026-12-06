@@ -4,11 +4,20 @@ package main
 
 import (
 	"log"
+	"os"
 
 	"grabvault/internal/app"
+	"grabvault/internal/update"
 )
 
 func main() {
+	if handled, err := update.RunHelper(os.Args[1:]); handled {
+		if err != nil {
+			log.Print(err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}

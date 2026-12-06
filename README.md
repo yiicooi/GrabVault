@@ -30,7 +30,7 @@ Linux 的剪贴板监听、托盘和全局快捷键受桌面环境影响。当�
 | --- | --- |
 | ![剪贴板历史：搜索、分类与内容预览](docs/images/history.png) | ![截图标注：透明文字输入框与浮动工具栏](docs/images/capture-overlay-text.png) |
 
-[深色界面](docs/images/history-dark.png) · [代码高亮](docs/images/history-code-dark.png) · [文件历史](docs/images/history-files.png) · [截图工具栏](docs/images/capture-overlay.png) · [选区调整](docs/images/selection-adjust.png) · [截图设置](docs/images/settings-capture.png) · [主题与语言](docs/images/settings-english-dark.png) · [快捷键录入](docs/images/settings-shortcuts.png)
+[深色界面](docs/images/history-dark.png) · [代码高亮](docs/images/history-code-dark.png) · [文件历史](docs/images/history-files.png) · [截图工具栏](docs/images/capture-overlay.png) · [选区调整](docs/images/selection-adjust.png) · [截图设置](docs/images/settings-capture.png) · [主题与语言](docs/images/settings-english-dark.png) · [快捷键录入](docs/images/settings-shortcuts.png) · [版本与更新](docs/images/settings-update.png) · [OCR 任务栏避让](docs/images/capture-ocr-workarea.png)
 
 ## 核心功能
 
@@ -43,6 +43,7 @@ Linux 的剪贴板监听、托盘和全局快捷键受桌面环境影响。当�
 - **本地 OCR（文字识别）**：Windows x64 使用 PP-OCRv6 small 离线识别中英文，在截图右侧栏编辑和复制文字，图片工具栏同时保留。
 - **托盘常驻**：通过快捷键唤起，主界面隐藏后继续记录；默认切到其他应用时自动隐藏，可在设置中关闭，历史与设置之间切换保持显示。
 - **个性设置**：浅色、深色或跟随系统主题，简体中文 / English / 跟随系统语言；点击输入框录入键盘快捷键或 Windows 鼠标快捷键。
+- **版本与更新**：设置中显示版本号，手动检查 GitHub Releases；Windows 安装版和便携版均支持下载校验与更新。
 
 ## 安装与快速开始
 

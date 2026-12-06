@@ -1,15 +1,18 @@
 package app
 
 import (
+	"os"
 	"path/filepath"
 
 	"github.com/egoist/mygo"
 
+	"grabvault/internal/branding"
 	"grabvault/internal/capture"
 	"grabvault/internal/history"
 	"grabvault/internal/historyui"
 	"grabvault/internal/ocr"
 	"grabvault/internal/settings"
+	"grabvault/internal/update"
 )
 
 // Feature state lives in its controller. The shell connects user actions and
@@ -18,6 +21,8 @@ func (a *App) initFeatures() {
 	resources, _ := mygo.App.Path(mygo.PathResources)
 	current := func() history.Settings { return a.settings }
 	active := func() bool { return a.capturer != nil && a.capturer.Active() }
+	executable, _ := os.Executable()
+	updateMode := update.DetectMode(executable)
 	a.historyView = historyui.New(historyui.Config{
 		Context: a.ctx, Store: a.store, Clipboard: a.source,
 		Task: a.task, Update: a.update, Settings: current,
@@ -35,6 +40,8 @@ func (a *App) initFeatures() {
 	})
 	a.historyView.SetWindow(a.win)
 	a.preferences = settings.New(settings.Config{
+		Version: branding.Version, UpdateMode: updateMode, Updates: update.NewClient(updateMode),
+		Quitting: func() bool { return a.quitting }, QuitForUpdate: mygo.App.Quit,
 		Context: a.ctx, Store: a.store, Directory: a.dir, Current: current,
 		Task: a.task, Update: a.update, RegisterShortcuts: a.registerShortcuts,
 		Changed: func(next history.Settings) {
@@ -44,9 +51,16 @@ func (a *App) initFeatures() {
 			a.scheduleIdleRelease()
 		},
 		Notice: a.notice, CaptureActive: active,
-		OpenCleanup:      func() { a.historyView.OpenCleanup() },
-		Blurred:          a.hideHistoryOnBlur,
-		RecordingChanged: a.setShortcutRecording,
+		OpenCleanup:       func() { a.historyView.OpenCleanup() },
+		Blurred:           a.hideHistoryOnBlur,
+		RecordingChanged:  a.setShortcutRecording,
+		PreviewAppearance: a.configureAppearance,
+		AppearanceSaved: func(next history.Settings) {
+			// Only appearance was persisted. Preserve other settings and drafts,
+			// and do not reapply an older choice during rapid switching.
+			a.settings.Theme, a.settings.Language = next.Theme, next.Language
+			a.scheduleIdleRelease()
+		},
 		Closed: func() {
 			a.hideHistoryOnBlur()
 			a.scheduleIdleRelease()
@@ -55,7 +69,7 @@ func (a *App) initFeatures() {
 	a.capturer = capture.New(capture.Config{
 		Context: a.ctx, Store: a.store, Clipboard: a.source, Screens: a.screens,
 		OCR:      ocr.New(filepath.Join(resources, "ocr")),
-		Settings: current, Paused: a.paused, Quitting: func() bool { return a.quitting },
+		Settings: current, Paused: a.paused, Quitting: func() bool { return a.quitting || a.preferences.Installing() },
 		Windows: func() []*mygo.Window { return []*mygo.Window{a.win, a.preferences.Window()} },
 		Task:    a.task, Update: a.update, Report: a.report, Notice: a.notice,
 		HistoryChanged: func(id int64) {

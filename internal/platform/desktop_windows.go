@@ -148,7 +148,7 @@ var monitorCallback = syscall.NewCallback(func(h, dc, r, p uintptr) uintptr {
 		enumState.err = fmt.Errorf("读取显示器：%w", err)
 		return 0
 	}
-	enumState.list = append(enumState.list, Display{ID: h, Name: windows.UTF16ToString(i.Device[:]), Bounds: image.Rect(int(i.Monitor.Left), int(i.Monitor.Top), int(i.Monitor.Right), int(i.Monitor.Bottom)), Primary: i.Flags&1 != 0})
+	enumState.list = append(enumState.list, Display{ID: h, Name: windows.UTF16ToString(i.Device[:]), Bounds: image.Rect(int(i.Monitor.Left), int(i.Monitor.Top), int(i.Monitor.Right), int(i.Monitor.Bottom)), WorkArea: image.Rect(int(i.Work.Left), int(i.Work.Top), int(i.Work.Right), int(i.Work.Bottom)), Primary: i.Flags&1 != 0})
 	return 1
 })
 

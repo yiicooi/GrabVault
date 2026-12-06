@@ -12,6 +12,7 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"grabvault/internal/branding"
 	"grabvault/internal/capture"
 	"grabvault/internal/clipboard"
 	"grabvault/internal/history"
@@ -58,7 +59,7 @@ func DataDirectory() (string, error) {
 func Run() error {
 	mygo.App.SetName("GrabVault")
 	mygo.App.SetLanguages("zh-Hans", "en")
-	mygo.App.SetVersion("0.3.22")
+	mygo.App.SetVersion(branding.Version)
 	if !mygo.App.RequestSingleInstanceLock() {
 		return nil
 	}

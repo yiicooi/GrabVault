@@ -49,10 +49,12 @@ func (a *Controller) view(c *ui.Context) {
 				ui.Text(c, a.tr(c, "设置")).FontSize(18).FontWeight(650)
 				ui.Text(c, a.tr(c, "让 GrabVault 更适合你的工作习惯")).FontSize(11).TextColor(t.TextMuted)
 			})
+			ui.Spacer(c)
+			ui.Text(c, "v"+a.config.Version).Label(a.tr(c, "当前版本")).FontSize(11).TextColor(t.TextMuted).Shrink(0)
 		})
 		ui.Row(c).Gap(4).Padding(4).Radius(10).Background(t.SurfaceHover).Children(func() {
-			for _, tab := range []struct{ key, label, name string }{{"", "常规", "常规设置"}, {"shortcuts", "快捷键", "快捷键设置"}, {"history", "历史与存储", "历史设置"}, {"capture", "截图", "截图设置"}} {
-				button := ui.Button(c.Key(tab.key), a.tr(c, tab.label)).Label(a.tr(c, tab.name)).FontSize(12).Height(32).Grow(1).Basis(0).MinWidth(0).PaddingX(5).Border(0, t.Border).Radius(7).TextColor(t.TextMuted)
+			for _, tab := range []struct{ key, label, name string }{{"", "常规", "常规设置"}, {"shortcuts", "快捷键", "快捷键设置"}, {"history", "历史与存储", "历史设置"}, {"capture", "截图", "截图设置"}, {"about", "关于", "关于与更新"}} {
+				button := ui.Button(c.Key(tab.key), a.tr(c, tab.label)).Label(a.tr(c, tab.name)).Tooltip(a.tr(c, tab.label)).Disabled(a.updateInstalling).FontSize(12).Height(32).Grow(1).Basis(0).MinWidth(0).PaddingX(5).Border(0, t.Border).Radius(7).TextColor(t.TextMuted)
 				if a.section == tab.key {
 					button.Background(t.Surface).TextColor(t.Accent).FontWeight(600)
 				} else {
@@ -67,13 +69,13 @@ func (a *Controller) view(c *ui.Context) {
 		ui.Scroll(c.Key(a.section)).Grow(1).FillWidth().MinHeight(0).Padding(0, 8, 0, 0).Children(func() { a.form(c) })
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, a.tr(c, a.status)).FontSize(11).TextColor(t.TextMuted).MaxLines(2).Grow(1).MinWidth(0)
-			if ui.Button(c, a.tr(c, "关闭")).Disabled(a.saving).Clicked() {
+			if ui.Button(c, a.tr(c, "关闭")).Disabled(a.saving || a.updateInstalling).Clicked() {
 				a.stopRecording(false)
 				if a.win != nil {
 					a.win.Close()
 				}
 			}
-			if ui.PrimaryButton(c, a.tr(c, "保存设置")).Disabled(a.saving || a.recording != "").Clicked() {
+			if ui.PrimaryButton(c, a.tr(c, "保存设置")).Disabled(a.Busy() || a.recording != "").Clicked() {
 				a.save()
 			}
 		})
@@ -95,7 +97,7 @@ func (a *Controller) choices(c *ui.Context, title string, value *string, choices
 		ui.Row(c).Gap(6).FillWidth().Children(func() {
 			for _, choice := range choices {
 				t := c.Theme()
-				button := ui.Button(c.Key(choice.value), a.tr(c, choice.label)).Label(a.tr(c, title+"："+choice.label)).FontSize(12).Height(32).Grow(1).Basis(0).MinWidth(0).PaddingX(6).Radius(8).Disabled(a.saving)
+				button := ui.Button(c.Key(choice.value), a.tr(c, choice.label)).Label(a.tr(c, title+"："+choice.label)).FontSize(12).Height(32).Grow(1).Basis(0).MinWidth(0).PaddingX(6).Radius(8).Disabled(a.saving || a.updateInstalling)
 				selected := *value
 				if selected == "" {
 					selected = "system"
@@ -107,8 +109,9 @@ func (a *Controller) choices(c *ui.Context, title string, value *string, choices
 				if active {
 					button.Background(t.Accent.Alpha(.13)).Border(1, t.Accent).TextColor(t.Accent)
 				}
-				if button.Clicked() {
+				if button.Clicked() && *value != choice.value {
 					*value = choice.value
+					a.changeAppearance()
 				}
 			}
 		})
@@ -117,6 +120,8 @@ func (a *Controller) choices(c *ui.Context, title string, value *string, choices
 func (a *Controller) form(c *ui.Context) {
 	ui.Column(c).Gap(12).FillWidth().Children(func() {
 		switch a.section {
+		case "about":
+			a.about(c)
 		case "shortcuts":
 			a.card(c, "全局快捷键", func() {
 				a.shortcutRow(c, "history", "打开剪贴板历史", &a.draft.HistoryShortcut)
@@ -129,11 +134,11 @@ func (a *Controller) form(c *ui.Context) {
 			a.card(c, "历史与存储", func() {
 				ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, a.tr(c, "历史容量（MB）")).FontSize(12).Grow(1)
-					ui.TextInput(c, &a.limitInput).Label(a.tr(c, "历史容量（MB）")).Width(100).Disabled(a.saving)
+					ui.TextInput(c, &a.limitInput).Label(a.tr(c, "历史容量（MB）")).Width(100).Disabled(a.saving || a.updateInstalling)
 				})
 				ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, a.tr(c, "清理时保留最近（月）")).FontSize(12).Grow(1)
-					ui.TextInput(c, &a.settingsMonths).Label(a.tr(c, "默认保留月份")).Width(100).Disabled(a.saving)
+					ui.TextInput(c, &a.settingsMonths).Label(a.tr(c, "默认保留月份")).Width(100).Disabled(a.saving || a.updateInstalling)
 				})
 				a.hint(c, "空间不足时提示，由你确认按月份清理。有备注、已收藏或已置顶的内容不会被批量清理。")
 				ui.Text(c, a.config.Directory).FontSize(11).TextColor(c.Theme().TextMuted).MaxLines(3)
@@ -154,24 +159,24 @@ func (a *Controller) form(c *ui.Context) {
 					if a.annotationWidthInput == "" {
 						a.annotationWidthInput = strconv.Itoa(a.draft.DefaultAnnotationWidth)
 					}
-					if ui.Select(c.Key("default-annotation-width"), &a.annotationWidthInput, uikit.AnnotationWidths).Label(a.tr(c, "截图默认粗细选项")).Width(90).Disabled(a.saving).Changed() {
+					if ui.Select(c.Key("default-annotation-width"), &a.annotationWidthInput, uikit.AnnotationWidths).Label(a.tr(c, "截图默认粗细选项")).Width(90).Disabled(a.saving || a.updateInstalling).Changed() {
 						a.draft.DefaultAnnotationWidth, _ = strconv.Atoi(a.annotationWidthInput)
 					}
 				})
 				a.hint(c, "3–16 · 保存后用于新截图")
-				ui.Checkbox(c, &a.draft.HideMainOnCapture, a.tr(c, "截图时隐藏主界面")).Disabled(a.saving)
+				ui.Checkbox(c, &a.draft.HideMainOnCapture, a.tr(c, "截图时隐藏主界面")).Disabled(a.saving || a.updateInstalling)
 				a.hint(c, "关闭后，主界面可一起截入图片；截图结束或取消后会恢复原来的显示状态。")
-				ui.Checkbox(c, &a.draft.CloseEditorAfterCopy, a.tr(c, "复制截图后关闭编辑器")).Disabled(a.saving)
+				ui.Checkbox(c, &a.draft.CloseEditorAfterCopy, a.tr(c, "复制截图后关闭编辑器")).Disabled(a.saving || a.updateInstalling)
 				a.hint(c, "关闭后可继续编辑和复制。另存图片始终保留编辑界面。")
 			})
 		default:
 			a.card(c, "外观与语言", func() {
 				a.choices(c, "主题", &a.draft.Theme, []struct{ value, label string }{{"system", "跟随系统"}, {"light", "浅色"}, {"dark", "深色"}})
 				a.choices(c, "语言", &a.draft.Language, []struct{ value, label string }{{"system", "跟随系统"}, {"zh-Hans", "简体中文"}, {"en", "English"}})
-				a.hint(c, "保存后应用到所有窗口，重启后保留。")
+				a.hint(c, "主题和语言立即生效并自动保存。")
 			})
 			a.card(c, "窗口与启动", func() {
-				ui.Checkbox(c, &a.draft.HideOnBlur, a.tr(c, "失焦自动隐藏")).Disabled(a.saving)
+				ui.Checkbox(c, &a.draft.HideOnBlur, a.tr(c, "失焦自动隐藏")).Disabled(a.saving || a.updateInstalling)
 				a.hint(c, "切换到其他应用时收起历史窗口；关闭后可保持展开，方便整理记录。")
 				if ui.Checkbox(c, &a.startup, a.tr(c, "随系统启动")).Changed() {
 					if err := mygo.App.SetOpenAtLogin(a.startup); err != nil {
@@ -184,7 +189,7 @@ func (a *Controller) form(c *ui.Context) {
 	})
 }
 
-// Keep the native window title in sync after a saved language change.
+// Keep the native window title in sync with the selected language.
 func (a *Controller) RefreshTitle() {
 	if a.win != nil && !a.win.IsDestroyed() {
 		a.win.SetTitle(strings.ReplaceAll(a.tr(nil, "GrabVault · 设置"), "\n", " "))

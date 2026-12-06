@@ -403,3 +403,52 @@ func TestOCRSidebarRefreshesChangedSelection(t *testing.T) {
 		t.Fatal("recognition did not use the adjusted selection")
 	}
 }
+
+func TestOCRControlsAvoidTaskbarAtEveryEdgeAndScale(t *testing.T) {
+	for _, tc := range []struct {
+		edge  string
+		scale float64
+		width int
+	}{
+		{"bottom", 1, 800}, {"bottom", 1.5, 800}, {"bottom", 2, 1000}, {"left", 1.5, 800}, {"right", 2, 800}, {"top", 1, 800}, {"bottom", 1, 220},
+	} {
+		physicalW, physicalH := int(float64(tc.width)*tc.scale), int(600*tc.scale)
+		s, tt := selectionTestView(physicalW, physicalH, tc.width, 600)
+		bounds := image.Rect(-physicalW, 120, 0, 120+physicalH)
+		work := bounds
+		bar := int(48 * tc.scale)
+		switch tc.edge {
+		case "bottom":
+			work.Max.Y -= bar
+		case "top":
+			work.Min.Y += bar
+		case "left":
+			work.Min.X += bar
+		case "right":
+			work.Max.X -= bar
+		}
+		s.frames[0].display.Bounds, s.frames[0].display.WorkArea = bounds, work
+		s.host.config.Context = context.Background()
+		s.host.config.Task = func(fn func()) { fn() }
+		s.host.config.Update = func(fn func()) { fn() }
+		s.host.config.OCR = ocr.Func(func(context.Context, image.Image) (string, error) { return "OCR text", nil })
+		dragSelection(tt, image.Pt(20, 440), image.Pt(min(tc.width-20, 400), 590))
+		area := s.area()
+		if err := tt.Click("提取文字"); err != nil {
+			t.Fatal(err)
+		}
+		safe := overlayWorkRect(s.frames[0].display, float32(tc.width), 600)
+		for _, label := range []string{"截图工具栏", "文字识别侧栏", "重新识别", "复制文字"} {
+			r, ok := tt.Find(label)
+			if !ok || r.W <= 0 || r.H <= 0 || r.X < safe.X || r.Y < safe.Y || r.X+r.W > safe.X+safe.W+1 || r.Y+r.H > safe.Y+safe.H+1 {
+				t.Fatalf("%s %.1fx width %d: %s covered by taskbar: %+v safe=%+v", tc.edge, tc.scale, tc.width, label, r, safe)
+			}
+		}
+		if s.area() != area {
+			t.Fatal("work area changed screenshot pixels")
+		}
+		if tc.scale == 1.5 && tc.edge == "bottom" {
+			testutil.WritePreview(t, tt.Image(), "capture-ocr-workarea.png")
+		}
+	}
+}

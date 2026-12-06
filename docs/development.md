@@ -192,6 +192,8 @@ GOOS=windows GOARCH=amd64 go vet . ./cmd/... ./internal/...
 
 普通测试覆盖数据库迁移、内容分类、搜索与分页、收藏及备注、清理保护、标注导出、透明文字输入与拖动、窗口布局，以及设置保存失败时的快捷键回滚。
 
+普通 Windows 测试还会在临时目录运行更新助手子进程，验证便携版替换、保留用户文件和重启；发布构建再检查完整应用复制到无资源目录后能进入更新助手模式。可用 `GRABVAULT_CHECK_RELEASE_METADATA=1 go test ./internal/update -run TestOfficialReleaseMetadata -count=1` 手动验证官方发布元数据，该检查不下载更新包。
+
 默认测试不打开原生桌面窗口。界面测试通过 MyGo 的测试环境运行，数据库测试使用临时目录。
 
 ## Windows 桌面集成测试

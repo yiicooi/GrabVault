@@ -240,34 +240,40 @@ func (s *ocrSession) sidebar(c *ui.Context, w, h float32) {
 	if s.closed {
 		return
 	}
-	ui.Scroll(c.Key("ocr-sidebar-scroll")).Fill().MinHeight(0).Children(func() {
-		ui.Column(c).FillWidth().Height(max(320, h)).Padding(12).Gap(10).Background(c.Theme().Surface).Children(func() {
-			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, l10n.T("提取文字")).FontSize(18).Bold().Grow(1)
-				tip := "收起侧栏 · Esc"
-				if s.running {
-					tip = "取消识别并收起侧栏 · Esc"
-				}
-				if uikit.IconAction(c, closeIcon, "收起文字侧栏", false, false).Tooltip(l10n.T(tip)).Size(28, 28).Disabled(s.copying).Clicked() {
-					s.back()
-				}
-			})
-			ui.Text(c, l10n.T("识别自原始截图 · 忽略所有标注，包括马赛克")).FontSize(11).MaxLines(3).TextColor(c.Theme().TextMuted)
-			ui.TextArea(c.Key("ocr-result"), &s.text).Label(l10n.T("识别结果")).Placeholder(l10n.T("识别结果将显示在这里，可编辑后复制")).FillWidth().Grow(1).MinHeight(60).AutoFocus().Disabled(s.running || s.copying)
-			ui.Text(c, l10n.T(s.message)).Label(l10n.T("识别状态")).FontSize(12).MaxLines(3).TextColor(c.Theme().TextMuted)
-			actions := func() {
-				if ui.Button(c, l10n.T("重新识别")).FillWidth().Grow(1).Disabled(s.running || s.copying || s.editor.busy).Clicked() {
-					s.start()
-				}
-				if ui.PrimaryButton(c, l10n.T("复制文字")).FillWidth().Grow(1).Disabled(s.running || s.copying || s.editor.busy || strings.TrimSpace(s.text) == "").Clicked() {
-					s.copyText()
-				}
+	actionsHeight := float32(32)
+	if w < 260 {
+		actionsHeight = 72
+	}
+	ui.Column(c).Fill().Padding(12).Gap(10).Background(c.Theme().Surface).Children(func() {
+		ui.Row(c).FillWidth().Height(28).Shrink(0).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, l10n.T("提取文字")).FontSize(18).Bold().Grow(1)
+			tip := "收起侧栏 · Esc"
+			if s.running {
+				tip = "取消识别并收起侧栏 · Esc"
 			}
-			if w < 260 {
-				ui.Column(c).FillWidth().Height(72).Gap(8).Children(actions)
-			} else {
-				ui.Row(c).FillWidth().Gap(8).Children(actions)
+			if uikit.IconAction(c, closeIcon, "收起文字侧栏", false, false).Tooltip(l10n.T(tip)).Size(28, 28).Disabled(s.copying).Clicked() {
+				s.back()
 			}
 		})
+		ui.Scroll(c.Key("ocr-sidebar-scroll")).Grow(1).Basis(0).FillWidth().MinHeight(0).Children(func() {
+			ui.Column(c).FillWidth().Height(max(160, h-28-actionsHeight-44)).Gap(10).Children(func() {
+				ui.Text(c, l10n.T("识别自原始截图 · 忽略所有标注，包括马赛克")).FontSize(11).MaxLines(3).TextColor(c.Theme().TextMuted)
+				ui.TextArea(c.Key("ocr-result"), &s.text).Label(l10n.T("识别结果")).Placeholder(l10n.T("识别结果将显示在这里，可编辑后复制")).FillWidth().Grow(1).MinHeight(60).AutoFocus().Disabled(s.running || s.copying)
+				ui.Text(c, l10n.T(s.message)).Label(l10n.T("识别状态")).FontSize(12).MaxLines(3).TextColor(c.Theme().TextMuted)
+			})
+		})
+		actions := func() {
+			if ui.Button(c, l10n.T("重新识别")).FillWidth().Grow(1).Disabled(s.running || s.copying || s.editor.busy).Clicked() {
+				s.start()
+			}
+			if ui.PrimaryButton(c, l10n.T("复制文字")).FillWidth().Grow(1).Disabled(s.running || s.copying || s.editor.busy || strings.TrimSpace(s.text) == "").Clicked() {
+				s.copyText()
+			}
+		}
+		if w < 260 {
+			ui.Column(c).FillWidth().Height(actionsHeight).Shrink(0).Gap(8).Children(actions)
+		} else {
+			ui.Row(c).FillWidth().Height(actionsHeight).Shrink(0).Gap(8).Children(actions)
+		}
 	})
 }

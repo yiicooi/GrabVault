@@ -16,7 +16,7 @@ func (a *Controller) shortcutRow(c *ui.Context, id, title string, value *string)
 	ui.Column(c).Gap(7).FillWidth().Children(func() {
 		ui.Text(c, a.tr(c, title)).FontSize(12).FontWeight(550)
 		ui.Row(c).Gap(8).Children(func() {
-			field := ui.ButtonBase(c.Key(id)).Label(a.tr(c, title+"快捷键")).Focusable().Cursor(ui.CursorPointer).Grow(1).Basis(0).MinWidth(0).Height(36).PaddingX(10).Radius(8).Background(t.Background).Border(1, t.Border).Disabled(a.saving)
+			field := ui.ButtonBase(c.Key(id)).Label(a.tr(c, title+"快捷键")).Focusable().Cursor(ui.CursorPointer).Grow(1).Basis(0).MinWidth(0).Height(36).PaddingX(10).Radius(8).Background(t.Background).Border(1, t.Border).Disabled(a.saving || a.updateInstalling)
 			if a.recording == id {
 				field.Border(1, t.Accent).Background(t.Accent.Alpha(.08))
 			}
@@ -40,7 +40,7 @@ func (a *Controller) shortcutRow(c *ui.Context, id, title string, value *string)
 				label = a.tr(c, "请按下快捷键…")
 			}
 			field.Children(func() { ui.Text(c, label).SingleLine().FontSize(12).TextColor(t.Text) })
-			if ui.Button(c, a.tr(c, "恢复默认")).Label(a.tr(c, "恢复默认："+title)).FontSize(11).Height(36).PaddingX(9).Disabled(a.saving).Clicked() {
+			if ui.Button(c, a.tr(c, "恢复默认")).Label(a.tr(c, "恢复默认："+title)).FontSize(11).Height(36).PaddingX(9).Disabled(a.saving || a.updateInstalling).Clicked() {
 				a.stopRecording(false)
 				defaults := history.DefaultSettings()
 				if id == "history" {

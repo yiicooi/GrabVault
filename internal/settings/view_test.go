@@ -11,7 +11,7 @@ import (
 func TestCaptureVisibilitySettingAndSettingsLayout(t *testing.T) {
 	a := New(Config{Directory: `C:\Users\Example\AppData\Local\GrabVault`})
 	a.limitInput, a.settingsMonths = "500", "3"
-	for _, size := range [][2]int{{580, 700}, {520, 570}} {
+	for _, size := range [][2]int{{windowWidth, windowHeight}, {windowMinWidth, windowMinHeight}} {
 		tt := ui.NewTester(a.view, size[0], size[1])
 		for _, label := range []string{"保存设置", "关闭"} {
 			r, ok := tt.Find(label)
@@ -19,7 +19,7 @@ func TestCaptureVisibilitySettingAndSettingsLayout(t *testing.T) {
 				t.Fatalf("settings control %q clipped at %v: %+v", label, size, r)
 			}
 		}
-		if size[1] == 700 {
+		if size[1] == windowHeight {
 			if err := tt.Click("截图设置"); err != nil {
 				t.Fatal(err)
 			}
@@ -44,7 +44,7 @@ func TestCopyCloseSettingCanBeToggled(t *testing.T) {
 	a := New(Config{})
 	a.section = "capture"
 	a.limitInput, a.settingsMonths = "500", "3"
-	tt := ui.NewTester(a.view, 580, 860)
+	tt := ui.NewTester(a.view, windowWidth, windowHeight)
 	if err := tt.Click("复制截图后关闭编辑器"); err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestDefaultAnnotationWidthSetting(t *testing.T) {
 	a := New(Config{})
 	a.section = "capture"
 	a.limitInput, a.settingsMonths = "500", "3"
-	tt := ui.NewTester(a.view, 580, 860)
+	tt := ui.NewTester(a.view, windowWidth, windowHeight)
 	for _, want := range []int{16, 3} {
 		if err := tt.Click("截图默认粗细选项"); err != nil {
 			t.Fatal(err)
@@ -99,4 +99,36 @@ func TestDefaultAnnotationWidthSetting(t *testing.T) {
 		}
 	}
 	testutil.WritePreview(t, tt.Image(), "settings-default-width.png")
+}
+
+func TestCompactSettingsKeepNavigationAndActionsAccessible(t *testing.T) {
+	for _, language := range []string{"zh-Hans", "en"} {
+		for _, size := range [][2]int{{windowWidth, windowHeight}, {windowMinWidth, windowMinHeight}, {504, 440}} {
+			for _, section := range []string{"", "shortcuts", "history", "capture", "about"} {
+				a := New(Config{})
+				a.draft.Language = language
+				a.section = section
+				a.limitInput, a.settingsMonths = "500", "3"
+				tt := ui.NewTester(a.view, size[0], size[1])
+				for _, text := range []string{"常规设置", "快捷键设置", "历史设置", "截图设置", "关于与更新", "关闭", "保存设置"} {
+					label := a.tr(nil, text)
+					r, ok := tt.Find(label)
+					if !ok || r.W <= 0 || r.H <= 0 || r.X < 0 || r.Y < 0 || r.X+r.W > float32(size[0])+1 || r.Y+r.H > float32(size[1])+1 {
+						t.Fatalf("%s section %s: %q clipped at %v: %+v", language, section, label, size, r)
+					}
+				}
+				if section == "" {
+					tt.Scroll(150, 250, 0, 800)
+					r, ok := tt.Find(a.tr(nil, "随系统启动"))
+					footer, _ := tt.Find(a.tr(nil, "保存设置"))
+					if !ok || r.Y < 115 || r.Y+r.H > footer.Y {
+						t.Fatalf("last setting not reachable after scrolling at %v (%s): %+v", size, language, r)
+					}
+					if language == "en" && size[1] == 440 {
+						testutil.WritePreview(t, tt.Image(), "settings-compact-english.png")
+					}
+				}
+			}
+		}
+	}
 }

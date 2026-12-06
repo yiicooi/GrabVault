@@ -7,6 +7,7 @@ import (
 
 	"grabvault/internal/annotate"
 	"grabvault/internal/l10n"
+	"grabvault/internal/platform"
 	"grabvault/internal/uikit"
 )
 
@@ -122,6 +123,25 @@ func overlayPanelRects(cut ui.Rect, w, h float32, withOCR bool) (tools, sidebar 
 	return
 }
 
+// The overlay still spans the complete captured monitor. Only its controls
+// are constrained to the physical work area, converted into the UI's DIPs.
+func overlayWorkRect(display platform.Display, w, h float32) ui.Rect {
+	work := display.WorkArea.Intersect(display.Bounds)
+	if work.Empty() || display.Bounds.Empty() {
+		return ui.Rect{W: w, H: h}
+	}
+	sx, sy := w/float32(display.Bounds.Dx()), h/float32(display.Bounds.Dy())
+	return ui.Rect{X: float32(work.Min.X-display.Bounds.Min.X) * sx, Y: float32(work.Min.Y-display.Bounds.Min.Y) * sy, W: float32(work.Dx()) * sx, H: float32(work.Dy()) * sy}
+}
+
+func overlayWorkPanelRects(cut, work ui.Rect, withOCR bool) (tools, sidebar ui.Rect) {
+	cut.X, cut.Y = cut.X-work.X, cut.Y-work.Y
+	tools, sidebar = overlayPanelRects(cut, work.W, work.H, withOCR)
+	tools.X, tools.Y = tools.X+work.X, tools.Y+work.Y
+	sidebar.X, sidebar.Y = sidebar.X+work.X, sidebar.Y+work.Y
+	return
+}
+
 func (s *selection) overlayControls(c *ui.Context, index int) {
 	if s.closed || !s.selected || s.dragging || s.active != index {
 		return
@@ -133,7 +153,8 @@ func (s *selection) overlayControls(c *ui.Context, index int) {
 	w, h := c.Size()
 	fit := annotate.FitImage(float64(w), float64(h), e.doc.Base.Bounds().Dx(), e.doc.Base.Bounds().Dy())
 	session := e.ocr
-	r, sidebar := overlayPanelRects(selectionRect(fit, s.area()), w, h, session != nil)
+	work := overlayWorkRect(s.frames[index].display, w, h)
+	r, sidebar := overlayWorkPanelRects(selectionRect(fit, s.area()), work, session != nil)
 	ui.Column(c.Key("capture-tools")).Label(l10n.T("截图工具栏")).Absolute().Left(r.X).Top(r.Y).Size(r.W, r.H).Padding(6).Background(c.Theme().Surface).Border(1, c.Theme().Border).Radius(10).Cursor(ui.CursorDefault).Children(func() {
 		ui.Scroll(c).Fill().MinHeight(0).Children(func() {
 			ui.Column(c).FillWidth().Gap(4).Children(func() { s.overlayTools(c, e, r.W) })
