@@ -73,12 +73,7 @@ func Run() error {
 	a := &App{ctx: ctx, cancel: cancel, source: clipboard.Native{}, screens: platform.Desktop{}, settings: history.DefaultSettings()}
 	a.initFeatures()
 	mygo.App.OnLocaleChanged(a.refreshLanguage)
-	mygo.App.OnSecondInstance(func([]string, string) {
-		log.Print("startup: second launch forwarded to the running instance")
-		if a.win != nil {
-			a.show()
-		}
-	})
+	a.registerActivationHandlers()
 	mygo.App.OnWindowAllClosed(func() {})
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { a.quitting = true })
 	mygo.App.OnQuitCanceled(func() { a.quitting = false })
@@ -140,4 +135,18 @@ func Run() error {
 		err = errors.Join(err, a.store.Close())
 	}
 	return err
+}
+
+func (a *App) registerActivationHandlers() {
+	// Clicking the macOS Dock icon reopens the running app; it does not
+	// start a second process, and hidden/released windows need explicit show.
+	// A visible settings window must not prevent reopening history either.
+	mygo.App.OnActivate(func(bool) {
+		log.Print("desktop: application reopen requested")
+		a.show()
+	})
+	mygo.App.OnSecondInstance(func([]string, string) {
+		log.Print("startup: second launch forwarded to the running instance")
+		a.show()
+	})
 }

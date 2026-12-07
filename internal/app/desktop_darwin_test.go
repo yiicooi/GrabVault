@@ -30,6 +30,7 @@ func TestMain(m *testing.M) {
 		a.settings.CaptureShortcut = "Ctrl+Alt+Shift+F11"
 		d.AfterStop = a.wg.Wait
 		a.initFeatures()
+		a.registerActivationHandlers()
 		mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { a.quitting = true })
 		mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
 			a.releaseDesktopTray()

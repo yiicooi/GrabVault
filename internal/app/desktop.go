@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"log"
+	"runtime"
 
 	"github.com/egoist/mygo"
 
@@ -60,6 +61,12 @@ func (a *App) buildTrayMenu() *mygo.Menu {
 
 func (a *App) buildTray() {
 	menu := a.buildTrayMenu()
+	if runtime.GOOS == "darwin" {
+		// AppKit consumes primary clicks when NSStatusItem has a menu.
+		// Attach it only while handling a secondary click, so primary clicks
+		// always reach OnClick, including after a menu refresh.
+		menu = nil
+	}
 	if a.tray != nil {
 		a.tray.SetMenu(menu)
 		a.tray.SetToolTip(l10n.T(trayToolTip))
@@ -71,9 +78,15 @@ func (a *App) buildTray() {
 		a.notice("托盘不可用："+err.Error(), true)
 	} else {
 		a.tray = tray
-		// Windows sends left-button releases even when the tray has a
-		// right-click menu. Both a click and a double-click open history.
+		// Both a click and a double-click open history.
 		tray.OnClick(a.show)
+		if runtime.GOOS == "darwin" {
+			tray.OnRightClick(func() {
+				tray.SetMenu(a.buildTrayMenu())
+				defer tray.SetMenu(nil)
+				tray.PopUpMenu()
+			})
+		}
 		// MyGo owns registration and TaskbarCreated recovery. Do not infer
 		// registration from Bounds: overflow icons can have empty bounds.
 		log.Print("desktop: tray initialized; registration is managed by MyGo")

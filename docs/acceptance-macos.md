@@ -15,6 +15,9 @@
 | `codesign --verify --deep --strict --verbose=2 dist/darwin-arm64/GrabVault.app` | 通过；构建使用 ad hoc 签名 |
 | 打包应用启动与退出 | 成功加载包内 SQLite 运行库，完成本地历史与桌面初始化，退出事件循环无错误 |
 | 原生桌面集成测试 | 托盘对象创建、全局快捷键注册、记录并选中新内容、复制后隐藏并释放窗口、后台继续记录、重新打开与选中最新记录、设置窗口打开及关闭均通过 |
+| 菜单栏图标点击 | 通过原生 NSStatusBarButton 的 `performClick:` 验证隐藏、最小化、渲染窗口已释放三种状态下重新打开并获得焦点；刷新菜单后仍生效，连续点击保持显示 |
+| 程序坞重新打开 | 原生 `applicationShouldHandleReopen:hasVisibleWindows:` 入口验证隐藏、最小化、渲染窗口已释放、设置窗口仍显示四种状态；修复前隐藏场景超时，接入 `OnActivate` 后全部通过 |
+| 已安装应用重新打开 | `/Applications/GrabVault.app` 切到 Finder 后等待 3 秒，系统窗口列表确认历史不在屏幕上；通过 LaunchServices 重新打开后，同一进程收到 reopen 事件并出现 982 × 668 的历史窗口 |
 | 系统剪贴板集成测试 | 中文多行文字、PNG 尺寸及像素、多项文件与文件夹路径读写、变更通知均通过；已恢复测试前的剪贴板 |
 | 显示器像素与图像转换 | 1×、1.5×、2× 坐标换算、负坐标与工作区域测试通过；CGImage 转 RGBA 的色彩通道与上下方向测试通过 |
 | macOS 截图与 OCR 集成测试 | 使用合成屏幕验证原生覆盖窗口完整覆盖显示器、选区保留物理像素、矩形标注、PNG 复制、真实 Vision 侧栏与文字复制、取消后窗口恢复；通过普通运行及竞态检测 |
@@ -41,6 +44,6 @@
 - 检查切换到其他应用后的自动隐藏、窗口焦点、中文输入法、深浅主题、系统语言及多显示器缩放。
 - 检查退出重启后的数据保留、登录启动、睡眠唤醒与重复启动。
 
-自动测试中的快捷键检查只验证注册返回成功，托盘检查只验证对象创建；上述人工交互仍需独立验收。
+自动测试中的快捷键检查只验证注册返回成功；菜单栏左键通过原生按钮动作验证，真实鼠标单击、双击、右键及 Control 点击菜单仍需人工验收。
 
 实现参考：[Apple ScreenCaptureKit](https://developer.apple.com/documentation/ScreenCaptureKit)、[VNRecognizeTextRequest](https://developer.apple.com/documentation/vision/vnrecognizetextrequest)。
