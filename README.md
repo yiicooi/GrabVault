@@ -1,8 +1,7 @@
-# GrabVault
+[![Listed on Awesome MyGo](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/grabvault)
 
-<img src="resources/icon.png" alt="GrabVault 红色剪刀与复制图标" width="80" height="80">
 
-**使用Go + MyGo 原生实现。一款本地的、简单的、跨平台的剪贴板历史与截图工具。**
+**GrabVault:使用Go + MyGo 原生实现。一款本地的、简单的、跨平台的剪贴板历史与截图工具。**
 
  - 找回复制过的内容，对复制内容备注、收藏、置顶。
 
@@ -16,7 +15,7 @@
 
 ## 平台支持
 
-| 平台 | 剪贴板、界面与存储 | 屏幕截图 |
+| 平台 | 剪贴板、界面与存储 | 屏幕截图 + OCR文字识别|
 | --- | --- | --- |
 | Windows x64 | 已实现，当前发布目标 | 已实现 |
 | macOS Apple Silicon（14+） | 已通过本机自动测试与原生桌面冒烟测试，见 [测试记录](docs/acceptance-macos.md) | 已实现，真实采集需屏幕录制授权 |
