@@ -48,6 +48,8 @@ Linux 的剪贴板监听、托盘和全局快捷键受桌面环境影响。[GitH
 
 ## 安装与快速开始
 
+Windows x64：[安装版 EXE](https://github.com/yiicooi/GrabVault/releases/latest/download/GrabVault-Setup-x64.exe) · [便携版 ZIP](https://github.com/yiicooi/GrabVault/releases/latest/download/GrabVault-Portable-x64.zip) · [SHA-256 校验值](https://github.com/yiicooi/GrabVault/releases/latest/download/SHA256SUMS.txt)。
+
 macOS 14+：[Apple Silicon DMG](https://github.com/yiicooi/GrabVault/releases/latest/download/GrabVault-macOS-arm64.dmg) · [Intel DMG](https://github.com/yiicooi/GrabVault/releases/latest/download/GrabVault-macOS-amd64.dmg)。打开镜像并将 GrabVault 拖入“应用程序”。
 
 **macOS 首次打开：允许应用运行**
@@ -69,8 +71,8 @@ macOS 14+：[Apple Silicon DMG](https://github.com/yiicooi/GrabVault/releases/la
 
 | 包类型 | 使用方式 |
 | --- | --- |
-| 安装版 | 运行 `grabvault-setup-<版本>-amd64.exe`，按提示安装 |
-| 便携版 | 解压 `grabvault-portable-<版本>-amd64.zip`，运行其中的 `GrabVault.exe`；保留同目录的 `Sqlitecore.dll` 和完整 `ocr` 目录 |
+| 安装版 | 运行 `GrabVault-Setup-x64.exe`，按提示安装 |
+| 便携版 | 解压 `GrabVault-Portable-x64.zip`，运行其中的 `GrabVault.exe`；保留同目录的 `Sqlitecore.dll` 和完整 `ocr` 目录 |
 
 发布包由构建流程单独生成，不随源码提交。只有源码时，请按 [开发与构建](docs/development.md) 生成应用。
 
