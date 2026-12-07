@@ -1,4 +1,4 @@
-//go:build windows && integration
+//go:build (windows || darwin) && integration
 
 package testutil
 
@@ -83,7 +83,7 @@ func RunDesktop(m *testing.M, ready func(*Desktop)) {
 	_ = os.RemoveAll(dir)
 	os.Exit(result)
 }
-func WaitWindows(t *testing.T, fn func() bool) {
+func WaitDesktop(t *testing.T, fn func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
@@ -96,6 +96,9 @@ func WaitWindows(t *testing.T, fn func() bool) {
 	}
 	t.Fatal("native window operation timed out")
 }
+
+// WaitWindows is retained for the existing Windows integration suites.
+func WaitWindows(t *testing.T, fn func() bool) { t.Helper(); WaitDesktop(t, fn) }
 
 type SyntheticScreens struct{ platform.Desktop }
 

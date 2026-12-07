@@ -1,10 +1,11 @@
-//go:build windows && integration
+//go:build (windows || darwin) && integration
 
 package capture
 
 import (
 	"context"
 	"image"
+	"os"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"grabvault/internal/clipboard"
 	"grabvault/internal/history"
 	"grabvault/internal/historyui"
+	"grabvault/internal/ocr"
 	"grabvault/internal/platform"
 	"grabvault/internal/testutil"
 )
@@ -65,6 +67,12 @@ func (a *nativeHost) openEditor(im image.Image, area image.Rectangle, restore []
 	a.Controller.openEditor(im, area, restore)
 }
 func TestMain(m *testing.M) {
+	if handled, err := ocr.RunHelper(os.Args[1:]); handled {
+		if err != nil {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 	testutil.RunDesktop(m, func(d *testutil.Desktop) {
 		a := &nativeHost{desktop: d, ctx: d.Context, source: d.Clipboard, store: d.Store, screens: testutil.SyntheticScreens{}, settings: history.DefaultSettings()}
 		a.history = historyui.New(historyui.Config{Context: d.Context, Store: d.Store, Clipboard: d.Clipboard, Task: d.Task, Update: d.Update})

@@ -6,8 +6,8 @@
 
 - Go 1.27.3 或更新版本，依赖清单见 [go.mod](../go.mod)。
 - MyGo 固定为 v0.11.1，使用 Go 原生 UI，无需 Node、Bun 或 WebView2。
-- 应用和剪贴板适配使用 MyGo 的跨平台实现，已通过 Linux amd64、macOS amd64 和 arm64 编译；macOS 与 Linux 的完整桌面行为仍待实机验证。
-- 截图采集和选区窗口定位仅实现 Windows；当前发布脚本与安装、便携包面向 Windows x64。
+- 应用和剪贴板适配使用 MyGo 的跨平台实现，已通过 Linux amd64、macOS amd64 和 arm64 编译；macOS arm64 已通过本机自动测试与原生桌面冒烟测试，完整范围见 [macOS 测试记录](acceptance-macos.md)。macOS Intel 与 Linux 的桌面行为仍待实机验证。
+- 截图采集和选区窗口定位支持 Windows 和 macOS 14+；当前自动发布流程与安装、便携包面向 Windows x64。
 
 首次运行需要下载 Go 依赖和对应平台的 MyGo 官方 SQLite 运行库；Windows 发布包包含 `Sqlitecore.dll`，终端用户运行时无需另行下载。Linux 桌面还需具备 MyGo 原生后端使用的系统图形库。
 
@@ -34,7 +34,37 @@ GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -o build/platform-check/grabvaul
 
 剪贴板读写、界面和存储使用共享代码；MyGo 提供三平台的剪贴板观察机制，Linux 上的观察能力取决于桌面是否暴露剪贴板所有权变化。托盘、快捷键和启动项等桌面行为也需要在目标环境中验证。
 
-当前非 Windows 的 [截图适配](../internal/platform/desktop_other.go) 对显示器枚举、截图采集和选区定位返回不支持错误，机密剪贴板标记检测也尚未接入。新增平台截图时，需要实现这些接口，并补充该平台的权限、坐标与多屏缩放测试。
+macOS 的 [截图适配](../internal/platform/desktop_darwin.go) 使用 ScreenCaptureKit，截图保留显示器物理像素，覆盖窗口按 AppKit 点坐标定位；工作区域用于避开菜单栏和 Dock。首次使用需用户授权屏幕录制。Linux 等其他平台的 [截图适配](../internal/platform/desktop_other.go) 仍返回不支持错误。
+
+### macOS 本机打包与桌面测试
+
+在 macOS 的图形登录会话中执行：
+
+```sh
+go tool mygo build -platform darwin/arm64
+go test -tags integration -p 1 ./internal/app -run '^TestMacOS' -count=1 -v -timeout 90s
+go test -tags integration -p 1 ./internal/ocr ./internal/capture -run '^TestMac' -count=1 -v -timeout 120s
+```
+
+打包输出为 `dist/darwin-arm64/GrabVault.app` 和带版本号的 `.dmg`，默认使用本机临时签名（ad hoc）；这不代表已完成 Developer ID 签名和公证。Intel 构建目标为 `darwin/amd64`。
+
+macOS OCR 使用 Apple Vision，无需 C++、模型文件或单独的工作进程资源。主程序通过 `--grabvault-ocr` 进入独立 OCR 子进程，从标准输入读取 PNG、向标准输出返回 JSON；该入口在单实例锁、数据库和桌面初始化之前处理。沿用 30 秒超时、单任务限制与取消后终止进程的行为。测试使用浅色、深色、小字号、4K 和空白图片；截图桌面测试使用合成画面验证选区、原生覆盖窗口、标注、PNG 复制及真实 Vision 侧栏。
+
+真实屏幕采集需先完成 macOS 授权；以下测试仅在内存中检查当前屏幕的像素尺寸，不保存或上传截图：
+
+```sh
+GRABVAULT_TEST_SCREEN_CAPTURE=1 go test -tags integration -p 1 ./internal/capture -run '^TestMacOSRealScreenCapture$' -count=1 -v -timeout 90s
+```
+
+系统可能分别管理应用和终端测试进程的屏幕录制权限；仅授权 GrabVault 不代表终端测试进程也已获授权。
+
+桌面测试使用临时数据库与内存剪贴板，覆盖托盘、快捷键注册、历史窗口释放与重建、后台记录和设置窗口。真实系统剪贴板测试默认跳过；以下命令会临时写入合成文字、PNG、文件及文件夹路径，并在结束后恢复原有剪贴板表示。运行期间请勿复制其他内容，并先退出正式应用，避免它记录测试数据。
+
+```sh
+GRABVAULT_TEST_SYSTEM_CLIPBOARD=1 go test -tags integration -p 1 ./internal/app -run '^TestMacOS' -count=1 -v -timeout 90s
+```
+
+测试结果与仍需人工验收的项目见 [macOS 测试记录](acceptance-macos.md)。
 
 ## Windows 发布构建
 

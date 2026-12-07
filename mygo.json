@@ -2,5 +2,11 @@
   "name": "GrabVault",
   "identifier": "dev.grabvault.desktop",
   "version": "0.3.23",
-  "icon": "resources/icon.png"
+  "icon": "resources/icon.png",
+  "macos": {
+    "minimumSystemVersion": "14.0",
+    "infoPlist": {
+      "NSScreenCaptureUsageDescription": "GrabVault 需要录制屏幕以截取选区、添加标注和在本地识别文字。"
+    }
+  }
 }

@@ -22,7 +22,7 @@ import (
 const Timeout = 30 * time.Second
 
 var (
-	ErrUnsupported = errors.New("文字识别目前仅支持 Windows x64")
+	ErrUnsupported = errors.New("文字识别目前支持 Windows x64 和 macOS")
 	ErrBusy        = errors.New("已有文字识别任务正在运行")
 	ErrUnavailable = errors.New("OCR 组件缺失或损坏，请重新安装完整的 GrabVault 发布包")
 )
@@ -37,6 +37,9 @@ func (f Func) Recognize(ctx context.Context, im image.Image) (string, error) { r
 
 // New creates a lazy recognizer; it neither loads models nor starts a process.
 func New(directory string) Recognizer {
+	if native := nativeRecognizer(); native != nil {
+		return native
+	}
 	if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" {
 		return Func(func(context.Context, image.Image) (string, error) { return "", ErrUnsupported })
 	}
@@ -44,9 +47,10 @@ func New(directory string) Recognizer {
 }
 
 type process struct {
-	directory string
-	gate      chan struct{}
-	command   func(context.Context, string, ...string) *exec.Cmd
+	directory  string
+	executable string // macOS reuses the application as an isolated Vision worker.
+	gate       chan struct{}
+	command    func(context.Context, string, ...string) *exec.Cmd
 }
 
 func newProcess(directory string) *process {
@@ -71,9 +75,11 @@ func (p *process) Recognize(ctx context.Context, im image.Image) (string, error)
 	if im == nil || im.Bounds().Empty() {
 		return "", errors.New("请先选择截图区域")
 	}
-	if err := VerifyBundle(ctx, p.directory); err != nil {
-		log.Printf("ocr bundle: directory=%q: %v", p.directory, err)
-		return "", err
+	if p.executable == "" {
+		if err := VerifyBundle(ctx, p.directory); err != nil {
+			log.Printf("ocr bundle: directory=%q: %v", p.directory, err)
+			return "", err
+		}
 	}
 	var input bytes.Buffer
 	if err := png.Encode(&input, im); err != nil {
@@ -82,8 +88,13 @@ func (p *process) Recognize(ctx context.Context, im image.Image) (string, error)
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	cmd := p.command(ctx, filepath.Join(p.directory, "GrabVaultOCR.exe"), p.directory)
-	cmd.Dir = p.directory
+	var cmd *exec.Cmd
+	if p.executable != "" {
+		cmd = p.command(ctx, p.executable, "--grabvault-ocr")
+	} else {
+		cmd = p.command(ctx, filepath.Join(p.directory, "GrabVaultOCR.exe"), p.directory)
+		cmd.Dir = p.directory
+	}
 	cmd.Stdin = &input
 	output := &boundedBuffer{limit: 4 << 20}
 	logs := &boundedBuffer{limit: 16 << 10}

@@ -5,8 +5,9 @@ import (
 	"image"
 )
 
-// Display bounds are physical desktop pixels. UI code must not treat them as
-// MyGo DIPs; PlaceOverlay positions the native HWND without that conversion.
+// Display bounds use physical pixels. On macOS each display's rectangle is
+// scaled independently; use its ID to resolve its AppKit desktop position.
+// UI code must not use these bounds as MyGo DIPs; PlaceOverlay handles that.
 type Display struct {
 	ID       uintptr
 	Name     string
