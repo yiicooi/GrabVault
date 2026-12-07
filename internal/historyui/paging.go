@@ -56,8 +56,12 @@ func (a *Controller) copiedEntry(id int64) {
 	// Invalidate even when hidden: a pre-hide query must not consume the
 	// pending copy selection or replace a newer copied item.
 	a.queryVersion++
+	a.statsVersion++
 	if a.queryCancel != nil {
 		a.queryCancel()
+	}
+	if a.statsCancel != nil {
+		a.statsCancel()
 	}
 	a.loading = false
 	a.reload(true)
@@ -88,6 +92,17 @@ func (a *Controller) loadHistoryPage(direction int) {
 	ctx, cancel := context.WithCancel(a.config.Context)
 	a.queryCancel = cancel
 	version := a.queryVersion
+	var statsCtx context.Context
+	var cancelStats context.CancelFunc
+	if direction == 0 {
+		if a.statsCancel != nil {
+			a.statsCancel()
+		}
+		a.statsVersion++
+		statsCtx, cancelStats = context.WithCancel(a.config.Context)
+		a.statsCancel = cancelStats
+	}
+	statsVersion := a.statsVersion
 	q := a.historyQuery()
 	reveal, targetID := direction == 0 && a.revealCopied, a.latestCopiedID
 	if direction > 0 {
@@ -105,6 +120,9 @@ func (a *Controller) loadHistoryPage(direction int) {
 	a.pageRetry = direction
 	a.task(func() {
 		defer cancel()
+		if cancelStats != nil {
+			defer cancelStats()
+		}
 		position := -1
 		var err error
 		if reveal {
@@ -119,14 +137,6 @@ func (a *Controller) loadHistoryPage(direction int) {
 		var page []history.Entry
 		if err == nil {
 			page, err = a.config.Store.List(ctx, q)
-		}
-		var counts history.CategoryCounts
-		var usage int64
-		if err == nil && direction == 0 {
-			counts, err = a.config.Store.Counts(ctx, q)
-		}
-		if err == nil && direction == 0 {
-			usage, err = a.config.Store.Usage(ctx)
 		}
 		a.update(func() {
 			if version != a.queryVersion {
@@ -148,7 +158,7 @@ func (a *Controller) loadHistoryPage(direction int) {
 			}
 			switch {
 			case direction == 0:
-				a.items, a.pageStart, a.counts, a.usage, a.hasMore = page, q.Offset, counts, usage, more
+				a.items, a.pageStart, a.hasMore = page, q.Offset, more
 			case direction > 0:
 				joined := append(a.items, page...)
 				a.hasMore = more
@@ -196,7 +206,30 @@ func (a *Controller) loadHistoryPage(direction int) {
 			if entry, ok := a.SelectedEntry(); ok && entry.ID != a.previewID {
 				a.loadPreview(entry)
 			}
-			if direction == 0 && usage >= a.settings().Limit {
+		})
+		if err != nil || direction != 0 || statsCtx.Err() != nil {
+			return
+		}
+		// Publish the requested page before category counts and the disk scan.
+		// A large history must not keep the usable list in its loading state.
+		counts, statsErr := a.config.Store.Counts(statsCtx, q)
+		var usage int64
+		if statsErr == nil && statsCtx.Err() == nil {
+			usage, statsErr = a.config.Store.Usage(statsCtx)
+		}
+		if statsCtx.Err() != nil {
+			return
+		}
+		a.update(func() {
+			if statsVersion != a.statsVersion {
+				return
+			}
+			if statsErr != nil {
+				a.report(statsErr)
+				return
+			}
+			a.counts, a.usage = counts, usage
+			if usage >= a.settings().Limit {
 				a.capacityBlocked = true
 			}
 		})

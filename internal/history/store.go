@@ -168,13 +168,25 @@ func (s *Store) SaveSettings(ctx context.Context, settings Settings) error {
 func (s *Store) Usage(ctx context.Context) (int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.usage()
+	return s.usageContext(ctx)
 }
 
 func (s *Store) usage() (int64, error) {
+	return s.usageContext(context.Background())
+}
+
+func (s *Store) usageContext(ctx context.Context) (int64, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
 	var n int64
 	err := filepath.WalkDir(s.dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
+			return err
+		}
+		// A superseded history query must release the store lock promptly,
+		// instead of making the next reopen wait for its entire disk scan.
+		if err := ctx.Err(); err != nil {
 			return err
 		}
 		if d.Type()&os.ModeSymlink != 0 {

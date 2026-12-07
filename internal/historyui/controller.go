@@ -62,6 +62,8 @@ type Controller struct {
 	usage                     int64
 	queryVersion              uint64
 	queryCancel               context.CancelFunc
+	statsVersion              uint64
+	statsCancel               context.CancelFunc
 	pageStart                 int
 	counts                    history.CategoryCounts
 	pageError                 string
@@ -151,13 +153,21 @@ func (c *Controller) notice(message string, warn bool) {
 }
 func (c *Controller) View()                      { c.view() }
 func (c *Controller) SetWindow(win *mygo.Window) { defer c.state.Refresh(); c.win = win }
-func (c *Controller) FocusSearch()               { c.search.Focus() }
-func (c *Controller) PrepareLatest()             { c.prepareLatestHistory() }
-func (c *Controller) Copied(id int64)            { c.copiedEntry(id) }
-func (c *Controller) Refresh()                   { c.state.Refresh() }
-func (c *Controller) Reload()                    { c.reload(true) }
-func (c *Controller) OpenCleanup()               { c.openCleanup() }
-func (c *Controller) SetStatus(message string)   { defer c.state.Refresh(); c.status = message }
+
+// SetStore attaches storage opened after the history window mounted. The
+// existing bindings and input state stay alive; the caller requests a reload.
+func (c *Controller) SetStore(store history.HistoryStore) {
+	c.config.Store = store
+	c.state.Refresh()
+}
+
+func (c *Controller) FocusSearch()             { c.search.Focus() }
+func (c *Controller) PrepareLatest()           { c.prepareLatestHistory() }
+func (c *Controller) Copied(id int64)          { c.copiedEntry(id) }
+func (c *Controller) Refresh()                 { c.state.Refresh() }
+func (c *Controller) Reload()                  { c.reload(true) }
+func (c *Controller) OpenCleanup()             { c.openCleanup() }
+func (c *Controller) SetStatus(message string) { defer c.state.Refresh(); c.status = message }
 func (c *Controller) SetCapacityBlocked(blocked bool) {
 	defer c.state.Refresh()
 	c.capacityBlocked = blocked
@@ -180,7 +190,11 @@ func (c *Controller) Release() {
 	if c.previewCancel != nil {
 		c.previewCancel()
 	}
+	if c.statsCancel != nil {
+		c.statsCancel()
+	}
 	c.queryVersion++
+	c.statsVersion++
 	c.previewVersion++
 	c.loading = false
 	c.previewID, c.previewText, c.previewImage = 0, "", nil

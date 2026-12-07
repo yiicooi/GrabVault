@@ -23,21 +23,27 @@ func (a *App) initFeatures() {
 	active := func() bool { return a.capturer != nil && a.capturer.Active() }
 	executable, _ := os.Executable()
 	updateMode := update.DetectMode(executable)
-	a.historyView = historyui.New(historyui.Config{
-		Context: a.ctx, Store: a.store, Clipboard: a.source,
-		Task: a.task, Update: a.update, Settings: current,
-		SettingsChanged: a.applySettings,
-		Paused:          a.paused, CaptureActive: active,
-		Capture:      func(full bool) { a.capturer.Start(full, nil) },
-		ShowSettings: func() { a.preferences.Open() },
-		TogglePause:  a.togglePause, Show: a.show,
-		CleanupMonths: func() string { return a.preferences.CleanupMonths() },
-		RetryClipboard: func() {
-			if a.monitor != nil {
-				a.monitor.Notify()
-			}
-		}, Notice: a.notice,
-	})
+	// The window mounts before storage opens. Retained bindings must keep the
+	// same controller when startup attaches the database.
+	if a.historyView != nil {
+		a.historyView.SetStore(a.store)
+	} else {
+		a.historyView = historyui.New(historyui.Config{
+			Context: a.ctx, Store: a.store, Clipboard: a.source,
+			Task: a.task, Update: a.update, Settings: current,
+			SettingsChanged: a.applySettings,
+			Paused:          a.paused, CaptureActive: active,
+			Capture:      func(full bool) { a.capturer.Start(full, nil) },
+			ShowSettings: func() { a.preferences.Open() },
+			TogglePause:  a.togglePause, Show: a.show,
+			CleanupMonths: func() string { return a.preferences.CleanupMonths() },
+			RetryClipboard: func() {
+				if a.monitor != nil {
+					a.monitor.Notify()
+				}
+			}, Notice: a.notice,
+		})
+	}
 	a.historyView.SetWindow(a.win)
 	a.preferences = settings.New(settings.Config{
 		Version: branding.Version, UpdateMode: updateMode, Updates: update.NewClient(updateMode),

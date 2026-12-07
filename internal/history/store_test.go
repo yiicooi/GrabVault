@@ -285,3 +285,15 @@ func TestInvalidAndLargePreview(t *testing.T) {
 		t.Fatal("preview truncation altered persisted content")
 	}
 }
+
+func TestUsageHonorsCanceledHistoryQuery(t *testing.T) {
+	s := openTestStore(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := s.Usage(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled usage scan returned %v, want context.Canceled", err)
+	}
+	if _, err := s.List(context.Background(), Query{}); err != nil {
+		t.Fatalf("canceled usage scan kept the store unavailable: %v", err)
+	}
+}
