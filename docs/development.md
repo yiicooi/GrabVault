@@ -66,6 +66,29 @@ GRABVAULT_TEST_SYSTEM_CLIPBOARD=1 go test -tags integration -p 1 ./internal/app 
 
 测试结果与仍需人工验收的项目见 [macOS 测试记录](acceptance-macos.md)。
 
+### macOS 自动构建
+
+[macOS build 工作流](../.github/workflows/build-macos.yml) 在推送 `main`、提交面向 `main` 的 PR 或手动运行时触发。在 [Actions → macOS build](https://github.com/yiicooi/GrabVault/actions/workflows/build-macos.yml) 打开一次成功运行，从 **Artifacts** 下载：
+
+| 构建附件 | 内容 |
+| --- | --- |
+| `GrabVault-macOS-arm64` | `GrabVault-macOS-arm64.dmg`、`SHA256SUMS-macos-arm64.txt`，适用于 Apple Silicon |
+| `GrabVault-macOS-amd64` | `GrabVault-macOS-amd64.dmg`、`SHA256SUMS-macos-amd64.txt`，适用于 Intel |
+
+附件保留 30 天，下载 Actions 附件需登录 GitHub。每种架构分别使用对应架构的 macOS 15 runner，执行普通测试、竞态检测、静态检查、真实 Apple Vision 测试、MyGo 打包、签名及应用和 SQLite 运行库架构检查，最后验证打包后的 OCR 子进程。流程不采集 runner 桌面、不改写系统剪贴板；窗口焦点、菜单栏和 Dock 的原生桌面测试仍在本机运行。
+
+本地执行与 CI 相同的脚本：
+
+```sh
+./scripts/build-macos.sh arm64
+# Intel 机器默认运行本机 amd64，也可在 Mac 上交叉打包：
+./scripts/build-macos.sh amd64
+```
+
+下载文件位于 `dist/macos-release-<架构>/`。跨架构运行脚本时，Go 和 Vision 测试使用当前主机架构，跳过目标架构的打包后 OCR 子进程测试；CI 的两台 runner 均执行本机验证。
+
+此流程生成 Actions 构建附件，不会创建或修改 GitHub Release。Windows 的标签发布流程继续独立运行。macOS 包使用 ad hoc 签名；正式分发所需的 Developer ID 证书和公证凭据尚未配置。
+
 ## Windows 发布构建
 
 在项目根目录的 PowerShell 中运行：

@@ -23,7 +23,7 @@
 | macOS Intel（14+） | 共享实现，待实机验证 | 已实现，待实机验证 |
 | Linux amd64 | 共享实现，已通过编译，待桌面验证 | 尚未实现 |
 
-Linux 的剪贴板监听、托盘和全局快捷键受桌面环境影响。当前发布流程面向 Windows；macOS、Linux 可从源码构建，功能范围和命令见 [开发与构建](docs/development.md)。
+Linux 的剪贴板监听、托盘和全局快捷键受桌面环境影响。Windows 提供自动发布包；macOS 在每次推送 `main` 后自动构建 Apple Silicon 和 Intel 安装镜像，可从 [macOS build](https://github.com/yiicooi/GrabVault/actions/workflows/build-macos.yml) 的构建附件下载。macOS、Linux 也可从源码构建，功能范围和命令见 [开发与构建](docs/development.md)。
 
 ## 界面预览
 
@@ -105,6 +105,8 @@ go tool mygo dev
 ```
 
 在 Windows PowerShell 中执行 `./scripts/build-windows.ps1`，可运行测试、静态检查并生成发布包。交叉编译、图标生成和测试说明见 [开发与构建](docs/development.md)。
+
+macOS 可运行 `./scripts/build-macos.sh arm64`（Apple Silicon）或 `./scripts/build-macos.sh amd64`（Intel），生成 DMG 和 SHA-256 校验文件。CI 构建采用 ad hoc 签名，尚未配置 Apple Developer ID 签名和公证。
 
 构建 OCR 工作进程另需 Visual Studio C++ x64 工具链和 CMake 3.24+。构建时下载并校验模型、运行库及图像处理依赖；发布包运行时无需 Python、联网或另行下载模型。
 
