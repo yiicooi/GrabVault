@@ -38,11 +38,11 @@ func actionTestApp(t *testing.T) (*Controller, history.Entry, string) {
 func TestDeleteAlwaysRequiresConfirmation(t *testing.T) {
 	for _, keyboard := range []bool{false, true} {
 		a, e, _ := actionTestApp(t)
-		tt := ui.NewTester(a.view, 1000, 680)
+		tt := ui.NewTester(a.view, float32(1000), float32(680))
 		request := func() {
 			t.Helper()
 			if keyboard {
-				a.list.Handle.Focus()
+				a.list.Focus()
 				tt.Frame()
 				tt.Key(0, ui.KeyDelete)
 			} else if err := tt.Click("删除记录"); err != nil {
@@ -80,7 +80,7 @@ func TestDeleteAlwaysRequiresConfirmation(t *testing.T) {
 
 func TestFavoriteAndNoteActions(t *testing.T) {
 	a, e, _ := actionTestApp(t)
-	tt := ui.NewTester(a.view, 1000, 680)
+	tt := ui.NewTester(a.view, float32(1000), float32(680))
 	if err := tt.Click("收藏"); err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestBulkCleanupRequiresConfirmationAndPreservesProtection(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.openCleanup()
-	tt := ui.NewTester(a.view, 1000, 680)
+	tt := ui.NewTester(a.view, float32(1000), float32(680))
 	if a.cleanupPlan == nil || len(a.cleanupPlan.Candidates) != 1 {
 		t.Fatalf("cleanup preview %+v", a.cleanupPlan)
 	}
@@ -170,7 +170,7 @@ func TestBulkCleanupRequiresConfirmationAndPreservesProtection(t *testing.T) {
 func TestCapacityNoticeOffersCleanup(t *testing.T) {
 	a, _, _ := actionTestApp(t)
 	a.capacityBlocked = true
-	tt := ui.NewTester(a.view, 800, 500)
+	tt := ui.NewTester(a.view, float32(800), float32(500))
 	if err := tt.Click("清理空间"); err != nil {
 		t.Fatal(err)
 	}

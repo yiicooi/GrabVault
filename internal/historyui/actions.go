@@ -1,6 +1,7 @@
 package historyui
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"grabvault/internal/history"
@@ -39,6 +40,7 @@ func (a *Controller) pinEntry(e history.Entry) {
 }
 
 func (a *Controller) deleteEntry(e history.Entry) {
+	defer a.state.Refresh()
 	detail := l10n.T("删除后无法恢复。") + "\n“" + uikit.ShortText(e.Name, 70) + "”"
 	if e.Pinned || e.Favorite || e.Note != "" {
 		detail += "\n" + l10n.T("这条记录含有置顶、收藏或备注标记，仍要删除吗？")
@@ -67,41 +69,76 @@ func (a *Controller) favoriteEntry(e history.Entry) {
 	})
 }
 
-func (a *Controller) entryActions(c *ui.Context, eValid bool) {
-	var eIndex = a.selected
-	ui.Column(c).Width(62).FillHeight().Padding(14, 12).Gap(10).AlignItems(ui.Center).FocusGroup(ui.Vertical).Border(1, c.Theme().Border).Children(func() {
-		if uikit.IconAction(c.Key("copy"), uikit.CopyIcon, "复制内容", false, true).Disabled(!eValid).Clicked() {
-			a.copyEntry(a.items[eIndex])
-		}
-		var favorite, pinned, noted bool
-		if eValid {
-			e := a.items[eIndex]
-			favorite, pinned, noted = e.Favorite, e.Pinned, e.Note != ""
-		}
-		star, label := uikit.StarIcon, "收藏"
-		if favorite {
-			star, label = uikit.StarFilledIcon, "取消收藏"
-		}
-		if uikit.IconAction(c.Key("favorite"), star, label, favorite, false).Disabled(!eValid).Clicked() {
-			a.favoriteEntry(a.items[eIndex])
-		}
-		label = "置顶"
-		if pinned {
-			label = "取消置顶"
-		}
-		if uikit.IconAction(c.Key("pin"), uikit.PinIcon, label, pinned, false).Disabled(!eValid).Clicked() {
-			a.pinEntry(a.items[eIndex])
-		}
-		label = "添加备注"
-		if noted {
-			label = "编辑备注"
-		}
-		if uikit.IconAction(c.Key("note"), uikit.NoteIcon, label, noted, false).Disabled(!eValid).Clicked() {
-			a.editNote(a.items[eIndex])
-		}
-		ui.Spacer(c)
-		if uikit.IconAction(c.Key("delete"), uikit.TrashIcon, "删除记录", false, false).TextColor(c.Theme().Danger).Disabled(!eValid).Clicked() {
-			a.deleteEntry(a.items[eIndex])
-		}
+func (a *Controller) entryActions() {
+	ui.Dynamic(func() {
+		a.state.Track()
+		eValid := a.selected >= 0 && a.selected < len(a.items)
+		var eIndex = a.selected
+		ui.Column().Style(s.Width(62), s.Height(s.Fill), s.Padding(14, 12), s.Gap(10), s.Align(s.Center), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).FocusGroup(ui.Vertical).Children(func() {
+
+			uikit.IconAction(uikit.CopyIcon, "复制内容", false, true).Disabled(func() bool {
+				a.state.Track()
+				return !eValid
+			}).OnClick(func() {
+				defer a.state.Refresh()
+				a.copyEntry(a.items[eIndex])
+			})
+
+			var favorite, pinned, noted bool
+			if eValid {
+				e := a.items[eIndex]
+				favorite, pinned, noted = e.Favorite, e.Pinned, e.Note != ""
+			}
+			star, label := uikit.StarIcon, "收藏"
+			if favorite {
+				star, label = uikit.StarFilledIcon, "取消收藏"
+			}
+
+			uikit.IconAction(star, label, favorite, false).Disabled(func() bool {
+				a.state.Track()
+				return !eValid
+			}).OnClick(func() {
+				defer a.state.Refresh()
+				a.favoriteEntry(a.items[eIndex])
+			})
+
+			label = "置顶"
+			if pinned {
+				label = "取消置顶"
+			}
+
+			uikit.IconAction(uikit.PinIcon, label, pinned, false).Disabled(func() bool {
+				a.state.Track()
+				return !eValid
+			}).OnClick(func() {
+				defer a.state.Refresh()
+				a.pinEntry(a.items[eIndex])
+			})
+
+			label = "添加备注"
+			if noted {
+				label = "编辑备注"
+			}
+
+			uikit.IconAction(uikit.NoteIcon, label, noted, false).Disabled(func() bool {
+				a.state.Track()
+				return !eValid
+			}).OnClick(func() {
+				defer a.state.Refresh()
+				a.editNote(a.items[eIndex])
+			})
+
+			ui.Spacer()
+
+			uikit.IconAction(uikit.TrashIcon, "删除记录", false, false).Style(s.TextColor(s.Palette.Danger)).Disabled(func() bool {
+				a.state.Track()
+				return !eValid
+			}).OnClick(func() {
+				defer a.state.Refresh()
+				a.deleteEntry(a.items[eIndex])
+			})
+
+		})
+
 	})
 }

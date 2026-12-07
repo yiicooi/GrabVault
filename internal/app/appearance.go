@@ -25,6 +25,9 @@ func (a *App) configureAppearance(s history.Settings) {
 
 func (a *App) refreshLanguage(language string) {
 	l10n.SetLanguage(language)
+	if a.historyView != nil {
+		a.historyView.Refresh()
+	}
 	if mygo.App.IsReady() {
 		if a.win != nil && !a.win.IsDestroyed() {
 			a.win.Invalidate()

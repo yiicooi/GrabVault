@@ -9,7 +9,7 @@ import (
 )
 
 func (a *App) createHistoryWindow() {
-	a.win = mygo.NewWindow(mygo.WindowOptions{Title: "GrabVault", StateKey: "history", Width: 1000, Height: 680, MinWidth: 800, MinHeight: 500, Hidden: true, Content: ui.View(func(c *ui.Context) { a.historyView.View(c) })})
+	a.win = mygo.NewWindow(mygo.WindowOptions{Title: "GrabVault", StateKey: "history", Width: 1000, Height: 680, MinWidth: 800, MinHeight: 500, Hidden: true, Content: ui.View(func() { a.historyView.View() })})
 	uikit.SetWindowIcon(a.win)
 	a.historyView.SetWindow(a.win)
 	win := a.win

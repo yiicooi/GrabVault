@@ -92,7 +92,7 @@ func TestCaptureOverlayInlineTextAndShortcuts(t *testing.T) {
 	if err := tt.Click("文字"); err != nil {
 		t.Fatal(err)
 	}
-	tt.ClickAt(150, 150)
+	tt.ClickAt(ui.Point{X: 150, Y: 150})
 	if e.textEdit == nil || !tt.Focused("图中文字编辑框") {
 		t.Fatal("overlay text field wasn't focused at the click")
 	}
@@ -103,7 +103,7 @@ func TestCaptureOverlayInlineTextAndShortcuts(t *testing.T) {
 	if s.closed || e.busy || e.textEdit != nil || len(e.doc.Marks) != 1 || e.doc.Marks[0].Text != "同屏标注\n第二行" {
 		t.Fatal("Enter copied screenshot instead of confirming text")
 	}
-	tt.ClickAt(154, 154)
+	tt.ClickAt(ui.Point{X: 154, Y: 154})
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("取消修改")
 	tt.Key(0, ui.KeyEscape)
@@ -118,7 +118,7 @@ func TestCaptureOverlayInlineTextAndShortcuts(t *testing.T) {
 	if len(e.doc.Marks) != 1 {
 		t.Fatal("overlay shortcut redo failed")
 	}
-	tt.ClickAt(154, 154)
+	tt.ClickAt(ui.Point{X: 154, Y: 154})
 	testutil.WritePreview(t, tt.Image(), "capture-overlay-text.png")
 }
 
@@ -131,7 +131,7 @@ func TestCaptureOverlayTransparentTextAndDrag(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := tt.Image()
-	tt.ClickAt(150, 150)
+	tt.ClickAt(ui.Point{X: 150, Y: 150})
 	tt.Type("移动文字")
 	field, _ := tt.Find("图中文字编辑框")
 	// Sample unused input space over the patterned screenshot, including white
@@ -150,10 +150,10 @@ func TestCaptureOverlayTransparentTextAndDrag(t *testing.T) {
 		t.Fatal("text drag handle missing")
 	}
 	x, y := handle.X+handle.W/2, handle.Y+handle.H/2
-	tt.Press(x, y)
-	tt.Move(x+30, y+20)
-	tt.Move(x+70, y+50) // The moving handle must not compound the pointer delta.
-	tt.Release(x+70, y+50)
+	tt.Press(ui.Point{X: x, Y: y}, 0)
+	tt.MoveTo(ui.Point{X: x + 30, Y: y + 20})
+	tt.MoveTo(ui.Point{X: x + 70, Y: y + 50}) // The moving handle must not compound the pointer delta.
+	tt.Release(ui.Point{X: x + 70, Y: y + 50})
 	if e.textEdit == nil || e.textEdit.mark.From != image.Pt(220, 200) || s.area() != image.Rect(100, 100, 750, 430) || !tt.Focused("图中文字编辑框") {
 		t.Fatalf("drag changed the crop, misplaced text or lost focus: %+v", e.textEdit)
 	}
@@ -164,11 +164,11 @@ func TestCaptureOverlayTransparentTextAndDrag(t *testing.T) {
 		t.Fatalf("moved text wasn't committed for export: %+v", e.doc.Marks)
 	}
 	original := e.doc.Marks[0]
-	tt.ClickAt(224, 204)
+	tt.ClickAt(ui.Point{X: 224, Y: 204})
 	handle, _ = tt.Find("拖动文字")
 	x, y = handle.X+handle.W/2, handle.Y+handle.H/2
-	tt.Press(x, y)
-	tt.Move(x+40, y+30)
+	tt.Press(ui.Point{X: x, Y: y}, 0)
+	tt.MoveTo(ui.Point{X: x + 40, Y: y + 30})
 	tt.CancelPress()
 	if e.textEdit == nil || e.textEdit.mark.From != original.From {
 		t.Fatal("canceled drag didn't restore the text position")
@@ -182,7 +182,7 @@ func TestCaptureOverlayTransparentTextAndDrag(t *testing.T) {
 	if e.doc.Marks[0] != original {
 		t.Fatal("canceling text editing persisted a moved position")
 	}
-	tt.ClickAt(224, 204)
+	tt.ClickAt(ui.Point{X: 224, Y: 204})
 	handle, _ = tt.Find("拖动文字")
 	x, y = handle.X+handle.W/2, handle.Y+handle.H/2
 	dragSelection(tt, image.Pt(int(x), int(y)), image.Pt(int(x+40), int(y+30)))

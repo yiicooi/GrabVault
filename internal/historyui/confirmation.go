@@ -2,6 +2,7 @@ package historyui
 
 import (
 	"github.com/egoist/mygo/ui"
+	"grabvault/internal/uikit"
 
 	"grabvault/internal/l10n"
 )
@@ -14,6 +15,7 @@ type confirmation struct {
 }
 
 func (a *Controller) ask(title, detail, action string, run func()) {
+	defer a.state.Refresh()
 	if a.confirmOpen {
 		return
 	}
@@ -21,17 +23,14 @@ func (a *Controller) ask(title, detail, action string, run func()) {
 	a.confirmOpen = true
 }
 
-func (a *Controller) confirmationView(c *ui.Context) {
-	if a.confirmation == nil {
-		return
-	}
-	request := a.confirmation
-	// Cancel is the default; Enter and Escape cannot accidentally delete data.
-	choice := ui.AlertDialog(c, &a.confirmOpen, l10n.T(request.title), l10n.T(request.detail), l10n.T(request.action), l10n.T("取消"))
-	if choice == 0 {
-		a.confirmation = nil
-		request.run()
-	} else if !a.confirmOpen {
-		a.confirmation = nil
-	}
+func (a *Controller) confirmationView() {
+	uikit.Dynamic(&a.state, func() *confirmation { return a.confirmation }, func() {
+		if a.confirmation == nil {
+			return
+		}
+		request := a.confirmation
+		ui.AlertDialog(uikit.Bind(&a.state, &a.confirmOpen), l10n.T(request.title), l10n.T(request.detail),
+			ui.AlertButton{Label: l10n.T(request.action), Destructive: true, OnClick: func() { a.confirmOpen = false; a.confirmation = nil; request.run(); a.state.Refresh() }},
+			ui.AlertButton{Label: l10n.T("取消"), OnClick: func() { a.confirmOpen = false; a.confirmation = nil; a.state.Refresh() }})
+	})
 }

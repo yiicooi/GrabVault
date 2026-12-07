@@ -4,6 +4,7 @@ import (
 	"image"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"grabvault/internal/l10n"
@@ -18,6 +19,7 @@ type frozen struct {
 }
 
 type selection struct {
+	state         uikit.State
 	host          *Controller
 	frames        []frozen
 	windows       []*mygo.Window
@@ -32,8 +34,8 @@ type selection struct {
 	dragFrom      image.Point
 	dragArea      image.Rectangle
 	beforeDrag    selectionState
-	cursor        ui.Cursor
-	canvases      []ui.Handle
+	cursor        style.CursorShape
+	canvases      []ui.Element
 	edit          *Editor
 	editIndex     int
 }
@@ -41,7 +43,7 @@ type selection struct {
 func (s *selection) open() {
 	for i, f := range s.frames {
 		index := i
-		win := mygo.NewWindow(mygo.WindowOptions{Title: l10n.T("GrabVault · 截图与标注，Enter 复制，Esc 取消"), Width: f.image.Bounds().Dx(), Height: f.image.Bounds().Dy(), Frameless: true, AlwaysOnTop: true, SkipTaskbar: true, Hidden: true, DisableResize: true, Content: ui.View(func(c *ui.Context) { s.view(c, index) })})
+		win := mygo.NewWindow(mygo.WindowOptions{Title: l10n.T("GrabVault · 截图与标注，Enter 复制，Esc 取消"), Width: f.image.Bounds().Dx(), Height: f.image.Bounds().Dy(), Frameless: true, AlwaysOnTop: true, SkipTaskbar: true, Hidden: true, DisableResize: true, Content: ui.View(func() { s.view(index) })})
 		uikit.SetWindowIcon(win)
 		s.windows = append(s.windows, win)
 		if s.edit != nil && s.editIndex == index {
@@ -69,6 +71,8 @@ func (s *selection) open() {
 }
 
 func (s *selection) destroy() {
+	s.state.Reset()
+
 	if s.closed {
 		return
 	}
@@ -84,6 +88,7 @@ func (s *selection) destroy() {
 }
 
 func (s *selection) cancel() {
+	defer s.state.Refresh()
 	if s.closed {
 		return
 	}

@@ -16,7 +16,7 @@ func TestShortcutRecorderKeyboardCancelAndTimeout(t *testing.T) {
 	var transitions []bool
 	a := New(Config{RecordingChanged: func(active bool) { transitions = append(transitions, active) }})
 	a.section = "shortcuts"
-	tt := ui.NewTester(a.view, windowWidth, windowHeight)
+	tt := ui.NewTester(a.view, float32(windowWidth), float32(windowHeight))
 	begin := func() {
 		t.Helper()
 		if err := tt.Click("打开剪贴板历史快捷键"); err != nil {
@@ -79,7 +79,7 @@ func TestShortcutRecorderConflictAndMouse(t *testing.T) {
 func TestAppearanceAndEnglishSettings(t *testing.T) {
 	a := New(Config{})
 	a.limitInput, a.settingsMonths = "500", "3"
-	tt := ui.NewTester(a.view, windowWidth, windowHeight)
+	tt := ui.NewTester(a.view, float32(windowWidth), float32(windowHeight))
 	if err := tt.Click("主题：深色"); err != nil {
 		t.Fatal(err)
 	}
@@ -118,13 +118,16 @@ func TestModifiedMouseBindingDoesNotRestartRecording(t *testing.T) {
 	}
 	a := New(Config{})
 	a.section = "shortcuts"
-	tt := ui.NewTester(a.view, windowWidth, windowHeight)
+	tt := ui.NewTester(a.view, float32(windowWidth), float32(windowHeight))
 	if err := tt.Click("打开剪贴板历史快捷键"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ClickWith(ui.Ctrl, "打开剪贴板历史快捷键"); err != nil {
-		t.Fatal(err)
+	r, ok := tt.Find("打开剪贴板历史快捷键")
+	if !ok {
+		t.Fatal("shortcut field missing")
 	}
+	tt.Press(r.Center(), ui.Ctrl)
+	tt.Release(r.Center())
 	if a.recording != "" || a.draft.HistoryShortcut != "Ctrl+MouseLeft" {
 		t.Fatalf("mouse release restarted recording: %q, %q", a.recording, a.draft.HistoryShortcut)
 	}

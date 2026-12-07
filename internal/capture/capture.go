@@ -96,7 +96,7 @@ func (a *Controller) Start(full bool, chosen *platform.Display) {
 				a.config.Report(err)
 				return
 			}
-			s := &selection{host: a, frames: frames, returnWindows: restore, active: -1, canvases: make([]ui.Handle, len(frames))}
+			s := &selection{host: a, frames: frames, returnWindows: restore, active: -1, canvases: make([]ui.Element, len(frames))}
 			if full {
 				s.active, s.selected = 0, true
 				s.start, s.end = frames[0].image.Bounds().Min, frames[0].image.Bounds().Max

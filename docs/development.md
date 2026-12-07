@@ -5,11 +5,15 @@
 ## 环境
 
 - Go 1.27.3 或更新版本，依赖清单见 [go.mod](../go.mod)。
-- MyGo 固定为 v0.11.1，使用 Go 原生 UI，无需 Node、Bun 或 WebView2。
+- MyGo 固定为 v1.0.0-beta.4，使用 Go 原生 UI，无需 Node、Bun 或 WebView2。
 - 应用和剪贴板适配使用 MyGo 的跨平台实现，已通过 Linux amd64、macOS amd64 和 arm64 编译；macOS arm64 已通过本机自动测试与原生桌面冒烟测试，完整范围见 [macOS 测试记录](acceptance-macos.md)。macOS Intel 与 Linux 的桌面行为仍待实机验证。
 - 截图采集和选区窗口定位支持 Windows 和 macOS 14+；统一发布流程包含 Windows x64 安装版、便携版及 macOS Apple Silicon、Intel DMG。
 
-首次运行需要下载 Go 依赖和对应平台的 MyGo 官方 SQLite 运行库；Windows 发布包包含 `Sqlitecore.dll`，终端用户运行时无需另行下载。Linux 桌面还需具备 MyGo 原生后端使用的系统图形库。
+首次运行需要下载 Go 依赖和对应平台的 MyGo 官方 SQLite 运行库；Windows 发布包包含 `Sqlitecore.dll`，终端用户运行时无需另行下载。Linux 桌面需安装 GTK 4.14 或更新版本；纯原生 UI 不需要 WebKitGTK。
+
+MyGo 1.0 使用保留式、信号驱动的原生 UI。视图入口为 `func()`；`internal/uikit` 将控制器状态接到控件信号，异步结果在 UI 线程更新后通知绑定，结构变化使用 `ui.DynamicOn` / `ui.Show`，历史列表按记录 ID 保留行。`go tool mygo vet` 同时运行 Go vet 和原生 UI 检查。
+
+迁移说明：[从 0.x 迁移](https://mygo.run/zh/blog/introducing-mygo-1-0-beta#从-0x-迁移) · [UI 迁移指南](https://mygo.run/zh/docs/ui/migration)。
 
 ## 本地运行
 
@@ -147,7 +151,7 @@ Windows 构建脚本自动执行该测试。普通 Go 测试不需要模型或 C
 
 Windows OCR 工作进程按绝对路径加载随包的 `onnxruntime.dll`，检查 API 版本后再初始化识别引擎，不使用按 DLL 名称解析的静态导入。构建脚本另外生成不随包分发的测试 DLL，并通过 `GRABVAULT_OCR_TEST_RUNTIME` 运行版本冲突回归测试：其他搜索目录中的同名旧 DLL 不影响识别，组件缺失或 API 不兼容会返回结构化错误。
 
-Windows 托盘由 MyGo v0.11.1 统一管理：检查 `NIM_ADD` 返回值，失败后保持未注册状态，并在 `TaskbarCreated` 后重试所有非临时图标。应用不轮询、不自行注册第二份图标，也不根据空的 `Bounds` 判断注册失败。托盘在数据库加载之前创建；存储未就绪时只开放历史窗口和退出，其他菜单暂不可用。Windows 发布脚本执行上游 `TestTrayRefused` 验证失败状态；原生集成测试向本测试进程发送 `TaskbarCreated` 验证立即恢复及设置焦点，不重启 Explorer。文件日志优先写入，Windows GUI 没有可用标准错误句柄时也应记录。
+Windows 托盘由 MyGo v1.0.0-beta.4 统一管理：检查 `NIM_ADD` 返回值，失败后保持未注册状态，并在 `TaskbarCreated` 后重试所有非临时图标。应用不轮询、不自行注册第二份图标，也不根据空的 `Bounds` 判断注册失败。托盘在数据库加载之前创建；存储未就绪时只开放历史窗口和退出，其他菜单暂不可用。Windows 发布脚本执行上游 `TestTrayRefused` 验证失败状态；原生集成测试向本测试进程发送 `TaskbarCreated` 验证立即恢复及设置焦点，不重启 Explorer。文件日志优先写入，Windows GUI 没有可用标准错误句柄时也应记录。
 
 与官方 Python 处理流程对照仅用于开发，可在独立 Python 环境安装 `paddleocr==3.7.0` 和 `onnxruntime==1.32.0`，然后执行：
 
@@ -203,7 +207,7 @@ macOS 附件本地位于 `dist/macos-release-<架构>/`。稳定的附件名让 
 
 ```sh
 go test ./...
-go vet ./...
+go tool mygo vet
 go tool mygo build -platform windows/amd64
 go run ./cmd/package
 ```
@@ -236,7 +240,7 @@ go run ./cmd/icon -size 256 -out build/icon-preview.png
 ```sh
 go test ./...
 go test -race ./...
-go vet ./...
+go tool mygo vet
 ```
 
 在 Linux 或 macOS 上准备 Windows 版本时，还需检查 Windows 专用文件：
@@ -245,7 +249,7 @@ go vet ./...
 GOOS=windows GOARCH=amd64 go vet . ./cmd/... ./internal/...
 ```
 
-该命令覆盖应用源码，排除本地 `build/` 中的临时测试夹具。Windows 发布流程仍运行完整的 `go vet ./...`；Windows 普通测试还会通过原生回调验证鼠标事件指针的参数传递与松开后触发动作的行为。
+该命令覆盖应用源码，排除本地 `build/` 中的临时测试夹具。Windows 发布流程仍运行完整的 `go tool mygo vet`；Windows 普通测试还会通过原生回调验证鼠标事件指针的参数传递与松开后触发动作的行为。
 
 普通测试覆盖数据库迁移、内容分类、搜索与分页、收藏及备注、清理保护、标注导出、透明文字输入与拖动、窗口布局，以及设置保存失败时的快捷键回滚。
 

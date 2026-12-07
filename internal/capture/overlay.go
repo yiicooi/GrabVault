@@ -3,6 +3,7 @@ package capture
 import (
 	"image"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"grabvault/internal/annotate"
@@ -19,6 +20,7 @@ var (
 )
 
 func (s *selection) dropEditor() {
+	defer s.state.Refresh()
 	if s.edit != nil {
 		s.edit.release()
 		s.edit = nil
@@ -26,6 +28,7 @@ func (s *selection) dropEditor() {
 }
 
 func (s *selection) ensureEditor(index int) *Editor {
+	defer s.state.Refresh()
 	if s.closed || !s.selected || index != s.active {
 		return nil
 	}
@@ -58,7 +61,7 @@ func (s *selection) refreshRegion() {
 	}
 }
 
-func (s *selection) annotationInput(index int, ev ui.InputEvent, p image.Point, tolerance int) bool {
+func (s *selection) annotationInput(index int, ev ui.PointerEvent, p image.Point, tolerance int) bool {
 	e := s.edit
 	if e == nil || s.editIndex != index || !s.selected || s.dragging {
 		return false
@@ -142,38 +145,60 @@ func overlayWorkPanelRects(cut, work ui.Rect, withOCR bool) (tools, sidebar ui.R
 	return
 }
 
-func (s *selection) overlayControls(c *ui.Context, index int) {
-	if s.closed || !s.selected || s.dragging || s.active != index {
-		return
-	}
-	e := s.ensureEditor(index)
-	if e == nil {
-		return
-	}
-	w, h := c.Size()
-	fit := annotate.FitImage(float64(w), float64(h), e.doc.Base.Bounds().Dx(), e.doc.Base.Bounds().Dy())
-	session := e.ocr
-	work := overlayWorkRect(s.frames[index].display, w, h)
-	r, sidebar := overlayWorkPanelRects(selectionRect(fit, s.area()), work, session != nil)
-	ui.Column(c.Key("capture-tools")).Label(l10n.T("截图工具栏")).Absolute().Left(r.X).Top(r.Y).Size(r.W, r.H).Padding(6).Background(c.Theme().Surface).Border(1, c.Theme().Border).Radius(10).Cursor(ui.CursorDefault).Children(func() {
-		ui.Scroll(c).Fill().MinHeight(0).Children(func() {
-			ui.Column(c).FillWidth().Gap(4).Children(func() { s.overlayTools(c, e, r.W) })
+func (s *selection) overlayControls(index int) {
+	c := ui.Current()
+	ui.DynamicOn(func() *Editor {
+		s.state.Track()
+		if s.closed || !s.selected || s.dragging || s.active != index {
+			return nil
+		}
+		return s.edit
+	}, func(e *Editor) {
+		if e == nil {
+			return
+		}
+		geometry := func() (ui.Rect, ui.Rect) {
+			s.state.Track()
+			e.state.Track()
+			sz := c.Size().Get()
+			fit := annotate.FitImage(float64(sz.Width), float64(sz.Height), e.doc.Base.Bounds().Dx(), e.doc.Base.Bounds().Dy())
+			work := overlayWorkRect(s.frames[index].display, sz.Width, sz.Height)
+			return overlayWorkPanelRects(selectionRect(fit, s.area()), work, e.ocr != nil)
+		}
+		ui.Column().Key("capture-tools").Label(l10n.T("截图工具栏")).Style(style.Position(style.Absolute), style.Padding(6), style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(10), style.Cursor(style.CursorDefault), style.Dynamic(func() style.Attr {
+			r, _ := geometry()
+			return style.Of(style.Left(r.X), style.Top(r.Y), style.Width(r.W), style.Height(r.H))
+		})).Children(func() {
+			ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinHeight(0)).Children(func() {
+				ui.DynamicOn(func() float32 { r, _ := geometry(); return r.W }, func(width float32) {
+					ui.Column().Style(style.Width(style.Fill), style.Gap(4)).Children(func() { s.overlayTools(e, width) })
+				})
+			})
+		})
+		uikit.Dynamic(&e.state, func() *ocrSession { return e.ocr }, func() {
+			if e.ocr == nil {
+				return
+			}
+			session := e.ocr
+			ui.Box().Key("ocr-sidebar").Label(l10n.T("文字识别侧栏")).Style(style.Position(style.Absolute), style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(10), style.Cursor(style.CursorDefault), style.Dynamic(func() style.Attr {
+				_, r := geometry()
+				return style.Of(style.Left(r.X), style.Top(r.Y), style.Width(r.W), style.Height(r.H))
+			})).Children(func() {
+				initial := ui.Untrack(func() ui.Rect { _, r := geometry(); return r })
+				session.sidebar(initial.W-2, initial.H-2)
+			})
 		})
 	})
-	if !e.closed && session != nil && e.ocr == session {
-		r := sidebar
-		ui.Box(c.Key("ocr-sidebar")).Label(l10n.T("文字识别侧栏")).Absolute().Left(r.X).Top(r.Y).Size(r.W, r.H).Background(c.Theme().Surface).Border(1, c.Theme().Border).Radius(10).Cursor(ui.CursorDefault).Children(func() { session.sidebar(c, r.W-2, r.H-2) })
-	}
 }
 
-func (s *selection) overlayTools(c *ui.Context, e *Editor, width float32) {
+func (s *selection) overlayTools(e *Editor, width float32) {
 	narrow := width < 250
 	buttonSize := float32(34)
 	if narrow {
 		buttonSize = 30
 	}
 	button := func(icon *ui.SVG, label string, active, primary bool) ui.Element {
-		return e.toolButton(c.Key(label), icon, label, active, primary).Size(buttonSize, buttonSize)
+		return e.toolButton(icon, label, active, primary).Style(style.Width(buttonSize), style.Height(buttonSize))
 	}
 	tools := func() {
 		for _, t := range []struct {
@@ -183,7 +208,10 @@ func (s *selection) overlayTools(c *ui.Context, e *Editor, width float32) {
 		}{
 			{adjustSelection, "调整选区", selectionIcon}, {annotate.Rectangle, "矩形", rectangleIcon}, {annotate.Arrow, "箭头", arrowIcon}, {annotate.Text, "文字", textIcon}, {annotate.Mosaic, "马赛克", mosaicIcon},
 		} {
-			if button(t.icon, t.label, e.tool == t.tool, false).Clicked() {
+
+			button(t.icon, t.label, e.tool == t.tool, false).OnClick(func() {
+				defer s.state.Refresh()
+				defer e.state.Refresh()
 				e.commitText()
 				e.tool = t.tool
 				e.canvas.Focus()
@@ -194,46 +222,78 @@ func (s *selection) overlayTools(c *ui.Context, e *Editor, width float32) {
 				if t.tool == annotate.Text {
 					e.message = "点击选区输入文字 · Enter 确认文字 · Shift+Enter 换行"
 				}
-			}
+			})
+
 		}
 	}
 	edits := func() {
-		if button(undoIcon, "撤销", false, false).Disabled(e.busy || !e.doc.CanUndo() && e.textEdit == nil).Clicked() {
+
+		button(undoIcon, "撤销", false, false).Disabled(func() bool {
+			e.state.Track()
+			return e.closed || e.doc == nil || e.busy || !e.doc.CanUndo() && e.textEdit == nil
+		}).OnClick(func() {
+			defer s.state.Refresh()
+			defer e.state.Refresh()
 			e.undo(false)
-		}
-		if button(redoIcon, "重做", false, false).Disabled(e.busy || !e.doc.CanRedo() || e.textEdit != nil).Clicked() {
+		})
+
+		button(redoIcon, "重做", false, false).Disabled(func() bool {
+			e.state.Track()
+			return e.closed || e.doc == nil || e.busy || !e.doc.CanRedo() || e.textEdit != nil
+		}).OnClick(func() {
+			defer s.state.Refresh()
+			defer e.state.Refresh()
 			e.undo(true)
-		}
-		if button(reselectIcon, "重新选择区域", false, false).Tooltip(l10n.T("重选区域并清除本次标注")).Clicked() {
+		})
+
+		button(reselectIcon, "重新选择区域", false, false).Tooltip(l10n.T("重选区域并清除本次标注")).OnClick(func() {
+			defer s.state.Refresh()
+			defer e.state.Refresh()
 			s.reset()
 			s.canvases[s.editIndex].Focus()
-		}
+		})
+
 	}
 	outputs := func() {
-		if button(ocrIcon, "提取文字", e.ocr != nil, false).Clicked() {
+
+		button(ocrIcon, "提取文字", e.ocr != nil, false).OnClick(func() {
+			defer s.state.Refresh()
+			defer e.state.Refresh()
 			e.extractText()
-		}
-		if button(saveIcon, "另存 PNG", false, false).Clicked() {
+		})
+
+		button(saveIcon, "另存 PNG", false, false).OnClick(func() {
+			defer s.state.Refresh()
+			defer e.state.Refresh()
 			e.export(true)
-		}
-		if button(closeIcon, "关闭", false, false).Tooltip(l10n.T("取消截图 · Esc")).Clicked() {
+		})
+
+		button(closeIcon, "关闭", false, false).Tooltip(l10n.T("取消截图 · Esc")).OnClick(func() {
+			defer s.state.Refresh()
+			defer e.state.Refresh()
 			e.close()
-		}
-		if button(uikit.CopyIcon, "复制", false, true).Tooltip(l10n.T("复制截图 · Enter / Ctrl+C")).Clicked() {
+		})
+
+		button(uikit.CopyIcon, "复制", false, true).Tooltip(l10n.T("复制截图 · Enter / Ctrl+C")).OnClick(func() {
+			defer s.state.Refresh()
+			defer e.state.Refresh()
 			e.export(false)
-		}
+		})
+
 	}
-	row := func(fn func()) { ui.Row(c).FillWidth().Height(buttonSize).Gap(4).AlignItems(ui.Center).Children(fn) }
+	row := func(fn func()) {
+		ui.Row().Style(style.Width(style.Fill), style.Height(buttonSize), style.Gap(4), style.Align(style.Center)).Children(fn)
+	}
 	if width >= 490 {
 		row(func() {
 			tools()
 			if width >= 760 {
-				editorDivider(c)
-				e.properties(c)
+				editorDivider()
+				e.properties()
 			}
-			editorDivider(c)
+			editorDivider()
 			edits()
-			ui.Spacer(c)
+			ui.Spacer()
 			outputs()
 		})
 	} else {
@@ -242,14 +302,14 @@ func (s *selection) overlayTools(c *ui.Context, e *Editor, width float32) {
 			row(edits)
 			row(outputs)
 		} else {
-			row(func() { edits(); ui.Spacer(c); outputs() })
+			row(func() { edits(); ui.Spacer(); outputs() })
 		}
 	}
 	if e.closed {
 		return
 	}
 	if width < 760 {
-		ui.Row(c).Height(30).AlignItems(ui.Center).Children(func() { e.properties(c, narrow) })
+		ui.Row().Style(style.Height(30), style.Align(style.Center)).Children(func() { e.properties(narrow) })
 	}
-	ui.Text(c, l10n.T(e.message)).Tooltip(l10n.T(e.message)).FontSize(11).MaxLines(1).TextColor(c.Theme().TextMuted).FillWidth().Height(18)
+	ui.Text(func() string { e.state.Track(); return l10n.T(e.message) }).Tooltip(func() string { e.state.Track(); return l10n.T(e.message) }).Style(style.FontSize(11), style.MaxLines(1), style.TextColor(style.Palette.TextMuted), style.Width(style.Fill), style.Height(18))
 }

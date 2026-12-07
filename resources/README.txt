@@ -1,4 +1,4 @@
-GrabVault 0.3.24 · Windows x64 / macOS 14+
+GrabVault 0.3.25 · Windows x64 / macOS 14+
 
 Windows：运行 GrabVault.exe。便携版请保留同目录中的 Sqlitecore.dll 和完整 ocr 目录。
 macOS：打开 DMG，将 GrabVault 拖入“应用程序”；Apple Silicon 选择 arm64，Intel 选择 amd64。

@@ -2,6 +2,7 @@ package historyui
 
 import (
 	"context"
+	s "github.com/egoist/mygo/style"
 	"strings"
 	"testing"
 
@@ -24,9 +25,9 @@ func TestCodeHighlightPreservesTextAndMultilineState(t *testing.T) {
 	for i, span := range p.light {
 		lightText.WriteString(span.Text)
 		darkText.WriteString(p.dark[i].Text)
-		comment = comment || strings.Contains(span.Text, "仍是注释") && span.Color == commentColor
-		keyword = keyword || span.Text == "package" && span.Color == keywordColor
-		themeDifference = themeDifference || span.Color != p.dark[i].Color
+		comment = comment || strings.Contains(span.Text, "仍是注释") && s.Resolve(span.Style).TextColor() == commentColor
+		keyword = keyword || span.Text == "package" && s.Resolve(span.Style).TextColor() == keywordColor
+		themeDifference = themeDifference || s.Resolve(span.Style).TextColor() != s.Resolve(p.dark[i].Style).TextColor()
 	}
 	if lightText.String() != p.text || darkText.String() != p.text || !comment || !keyword || !themeDifference {
 		t.Fatal("tokenization lost text, multiline state or appearance-specific colors", lightText.String(), comment, keyword, themeDifference)
@@ -82,7 +83,7 @@ func TestCodePreviewLayoutAndWrapInBothThemes(t *testing.T) {
 	for _, size := range [][2]int{{1000, 680}, {800, 500}} {
 		a.loadPreview(e)
 		a.codeWrap = true
-		tt := ui.NewTester(a.view, size[0], size[1])
+		tt := ui.NewTester(a.view, float32(size[0]), float32(size[1]))
 		for _, dark := range []bool{false, true} {
 			tt.SetDark(dark)
 			for _, label := range []string{"文件", "代码内容预览", "切换代码换行", "复制内容"} {

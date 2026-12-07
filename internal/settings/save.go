@@ -7,6 +7,7 @@ import (
 )
 
 func (a *Controller) save() {
+	defer a.state.Refresh()
 	if a.Busy() || a.recording != "" {
 		return
 	}
@@ -38,6 +39,7 @@ func (a *Controller) save() {
 	a.config.Task(func() {
 		err := a.config.Store.SaveSettings(a.config.Context, next)
 		a.config.Update(func() {
+			defer a.state.Refresh()
 			a.saving = false
 			if err != nil {
 				a.report(errors.Join(err, a.config.RegisterShortcuts(old)))

@@ -3,7 +3,7 @@ package historyui
 import (
 	"context"
 
-	"github.com/egoist/mygo/ui"
+	s "github.com/egoist/mygo/style"
 
 	"grabvault/internal/history"
 )
@@ -40,12 +40,14 @@ func (a *Controller) historyQuery() history.Query {
 // Copy events request an explicit selection, including while history is in
 // the tray. Ordinary paging and metadata refreshes retain the user's selection.
 func (a *Controller) prepareLatestHistory() {
+	defer a.state.Refresh()
 	a.query = ""
 	a.resetHistoryFilters()
 	a.revealCopied = true
 }
 
 func (a *Controller) copiedEntry(id int64) {
+	defer a.state.Refresh()
 	if id <= 0 {
 		return
 	}
@@ -72,6 +74,7 @@ func (a *Controller) reload(reset bool) {
 // direction: reset (0), append next (1), or prepend previous (-1).
 // Only one page is queried per request; only a bounded window stays in RAM.
 func (a *Controller) loadHistoryPage(direction int) {
+	defer a.state.Refresh()
 	if a.config.Store == nil || (a.win != nil && (a.win.IsDestroyed() || !a.win.IsVisible())) {
 		return
 	}
@@ -185,10 +188,14 @@ func (a *Controller) loadHistoryPage(direction int) {
 				if reveal && a.selected >= 0 {
 					index = a.selected
 				}
-				a.list.ScrollTo(index, ui.Start)
+				if a.list != nil {
+					a.list.ScrollTo(index, s.Start)
+				}
 			}
-			a.list.Selected = &a.selected
-			a.list.Choose(a.selected)
+			a.state.Refresh()
+			if entry, ok := a.SelectedEntry(); ok && entry.ID != a.previewID {
+				a.loadPreview(entry)
+			}
 			if direction == 0 && usage >= a.settings().Limit {
 				a.capacityBlocked = true
 			}

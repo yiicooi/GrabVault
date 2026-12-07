@@ -10,6 +10,7 @@ import (
 )
 
 func (a *Controller) loadPreview(e history.Entry) {
+	defer a.state.Refresh()
 	a.previewVersion++
 	version := a.previewVersion
 	if a.previewCancel != nil {

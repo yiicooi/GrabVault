@@ -37,7 +37,7 @@ func (a *Controller) Open() {
 	a.settingsMonths = strconv.Itoa(a.config.Current().KeepMonths)
 	a.annotationWidthInput = strconv.Itoa(a.config.Current().DefaultAnnotationWidth)
 	a.startup = mygo.App.OpenAtLogin()
-	a.win = mygo.NewWindow(mygo.WindowOptions{Title: a.tr(nil, "GrabVault · 设置"), Width: windowWidth, Height: windowHeight, UseContentSize: true, MinWidth: windowMinWidth, MinHeight: windowMinHeight, Content: ui.View(a.view)})
+	a.win = mygo.NewWindow(mygo.WindowOptions{Title: a.tr("GrabVault · 设置"), Width: windowWidth, Height: windowHeight, UseContentSize: true, MinWidth: windowMinWidth, MinHeight: windowMinHeight, Content: ui.View(a.view)})
 	uikit.SetWindowIcon(a.win)
 	a.win.OnClosed(func() { a.stopRecording(false); a.cancelUpdate(); a.config.Closed() })
 	a.win.OnClose(func(e *mygo.CloseEvent) {

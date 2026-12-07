@@ -3,6 +3,7 @@ package settings
 
 import (
 	"context"
+	"grabvault/internal/uikit"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -43,6 +44,7 @@ type Config struct {
 }
 
 type Controller struct {
+	state                                               uikit.State
 	config                                              Config
 	win                                                 *mygo.Window
 	draft                                               history.Settings
@@ -132,6 +134,7 @@ func New(config Config) *Controller {
 	return &Controller{config: config, draft: config.Current()}
 }
 func (c *Controller) notice(message string, warn bool) {
+	defer c.state.Refresh()
 	c.status = message
 	if c.config.Notice != nil {
 		c.config.Notice(message, warn)
@@ -152,6 +155,7 @@ func (c *Controller) Active() bool  { return c.opening || c.Visible() }
 func (c *Controller) Opening() bool { return c.opening }
 
 func (c *Controller) Release() {
+	defer c.state.Reset()
 	c.cancelUpdate()
 	c.stopRecording(false)
 	if c.win != nil && !c.win.IsDestroyed() {
@@ -168,6 +172,7 @@ func (c *Controller) CleanupMonths() string {
 	return retentionMonths(c.config.Current())
 }
 func (c *Controller) SetKeepMonths(months int) {
+	defer c.state.Refresh()
 	c.draft.KeepMonths = months
 	c.settingsMonths = retentionMonths(c.draft)
 }

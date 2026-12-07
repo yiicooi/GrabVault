@@ -33,7 +33,7 @@ func TestLatestCopyVisibleBehindManyPinnedEntries(t *testing.T) {
 	if a.pageStart != 100 || a.items[a.selected].ID != e.ID {
 		t.Fatal("newest copy was hidden behind pinned pages")
 	}
-	tt := ui.NewTester(a.view, 1000, 680)
+	tt := ui.NewTester(a.view, float32(1000), float32(680))
 	tt.Frame()
 	label := "历史记录 " + strconv.Itoa(a.pageStart+a.selected+1)
 	r, ok := tt.Find(label)

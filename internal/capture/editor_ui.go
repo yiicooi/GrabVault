@@ -1,9 +1,9 @@
 package capture
 
 import (
-	"fmt"
 	"image"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"grabvault/internal/annotate"
@@ -53,52 +53,53 @@ func (e *Editor) close() {
 	}
 }
 
-func (e *Editor) view(c *ui.Context) {
-	if e.closed {
-		return
-	}
-	w, h := c.Size()
-	canvasW, canvasH := max(1, w-16), max(1, h-float32(editorChrome(w)))
-	sidebarW := min(float32(360), max(float32(180), (w-24)*0.45))
-	if e.ocr != nil {
-		canvasW = max(1, w-24-sidebarW)
-	}
-	fit := annotate.FitImage(float64(canvasW), float64(canvasH), e.doc.Base.Bounds().Dx(), e.doc.Base.Bounds().Dy())
-	ui.Column(c).Fill().Padding(8).Gap(6).Background(c.Theme().Background).Children(func() {
-		ui.Row(c).Grow(1).FillWidth().MinHeight(0).Gap(8).Children(func() {
-			ui.Box(c.Key("canvas")).Label(l10n.T("截图画布")).Grow(1).FillHeight().MinWidth(0).MinHeight(0).Focusable().Cursor(ui.CursorCrosshair).Bind(&e.canvas).Draw(func(p *ui.Painter, r ui.Rect) {
+func (e *Editor) view() {
+	e.state.Mount()
+	c := ui.Current()
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(8), s.Gap(6), s.Background(s.Palette.Background)).Children(func() {
+		ui.Row().Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0), s.Gap(8)).Children(func() {
+			uikit.Pointer(ui.Box().Key("canvas").Label(l10n.T("截图画布")).Style(s.Grow(1), s.Height(s.Fill), s.MinWidth(0), s.MinHeight(0), s.Cursor(s.CursorCrosshair)).Focusable().Ref(&e.canvas).Draw(func(p *ui.Painter, r ui.Rect) {
 				f := annotate.FitImage(float64(r.W), float64(r.H), e.doc.Base.Bounds().Dx(), e.doc.Base.Bounds().Dy())
 				area := ui.Rect{X: r.X + float32(f.X), Y: r.Y + float32(f.Y), W: float32(f.W), H: float32(f.H)}
 				p.Image(e.bitmap, area, ui.FillBox)
-				p.Stroke(area, ui.RGB(55, 132, 255), 0, 1)
-			}).HandleInput(func(ev ui.InputEvent) bool {
+				p.Border(area, s.RGB(55, 132, 255), 1, 0)
+			}), func(ev ui.PointerEvent) bool {
 				if e.busy {
 					return false
 				}
-				bounds := e.canvas.Bounds(c)
-				f := annotate.FitImage(float64(bounds.W), float64(bounds.H), e.doc.Base.Bounds().Dx(), e.doc.Base.Bounds().Dy())
+				r := e.canvas.Bounds()
+				f := annotate.FitImage(float64(r.W), float64(r.H), e.doc.Base.Bounds().Dx(), e.doc.Base.Bounds().Dy())
 				p, inside := f.Pixel(float64(ev.X), float64(ev.Y))
 				return e.pointer(ev, p, inside)
-			}).Children(func() { e.inlineText(c, fit, canvasW, canvasH) })
-			if session := e.ocr; session != nil {
-				ui.Box(c.Key("ocr-sidebar")).Label(l10n.T("文字识别侧栏")).Width(sidebarW).Shrink(0).FillHeight().MinHeight(0).Background(c.Theme().Surface).Border(1, c.Theme().Border).Radius(10).Children(func() { session.sidebar(c, sidebarW-2, canvasH-2) })
-			}
+			}).Children(func() { e.inlineText() })
+			ui.Effect(func() { e.state.Track(); e.canvas.Repaint() })
+			uikit.Dynamic(&e.state, func() *ocrSession { return e.ocr }, func() {
+				if e.ocr == nil {
+					return
+				}
+				session := e.ocr
+				ui.Box().Label(l10n.T("文字识别侧栏")).Style(s.Width(func() s.Length { return s.Px(min(float32(360), max(float32(180), (c.Size().Get().Width-24)*.45))) }), s.NoShrink(true), s.Height(s.Fill), s.MinHeight(0), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(10)).Children(func() {
+					size := c.Size().Peek()
+					session.sidebar(min(float32(360), max(float32(180), (size.Width-24)*.45))-2, size.Height-float32(editorChrome(size.Width))-2)
+				})
+			})
 		})
-		e.toolbar(c, w < 680)
-		ui.Row(c).FillWidth().Height(18).Shrink(0).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, l10n.T(e.message)).Tooltip(l10n.T(e.message)).FontSize(11).MaxLines(1).TextColor(c.Theme().TextMuted).Grow(1)
-			ui.Text(c, fmt.Sprintf("%d × %d px", e.doc.Base.Bounds().Dx(), e.doc.Base.Bounds().Dy())).FontSize(11).TextColor(c.Theme().TextMuted)
+		ui.DynamicOn(func() bool { return c.Size().Get().Width < 680 }, func(compact bool) { e.toolbar(compact) })
+		ui.Row().Style(s.Width(s.Fill), s.Height(18), s.NoShrink(true), s.Gap(8), s.Align(s.Center)).Children(func() {
+			ui.Text(func() string { e.state.Track(); return l10n.T(e.message) }).Tooltip(func() string { e.state.Track(); return l10n.T(e.message) }).Style(s.FontSize(11), s.MaxLines(1), s.TextColor(s.Palette.TextMuted), s.Grow(1))
+			ui.Textf("%d × %d px", e.doc.Base.Bounds().Dx(), e.doc.Base.Bounds().Dy()).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 		})
 	})
-	e.shortcuts(c)
+	e.shortcuts()
 }
 
-func (e *Editor) pointer(ev ui.InputEvent, p image.Point, inside bool) bool {
+func (e *Editor) pointer(ev ui.PointerEvent, p image.Point, inside bool) bool {
+	defer e.state.Refresh()
 	if e.busy || e.closed {
 		return false
 	}
 	switch ev.Kind {
-	case ui.InputPointerDown:
+	case ui.PointerPress:
 		if ev.Button != 0 {
 			return false
 		}
@@ -114,17 +115,17 @@ func (e *Editor) pointer(ev ui.InputEvent, p image.Point, inside bool) bool {
 			e.draft = &m
 		}
 		return true
-	case ui.InputPointerMove:
+	case ui.PointerMove:
 		if e.draft != nil {
 			e.draft.To = p
 			e.render()
 			return true
 		}
-	case ui.InputPointerUp:
+	case ui.PointerRelease, ui.PointerCancel:
 		if e.draft != nil {
 			m := *e.draft
 			e.draft = nil
-			if !ev.Canceled {
+			if !(ev.Kind == ui.PointerCancel) {
 				m.To = p
 				e.doc.Add(m)
 			}
@@ -135,29 +136,44 @@ func (e *Editor) pointer(ev ui.InputEvent, p image.Point, inside bool) bool {
 	return false
 }
 
-func (e *Editor) shortcuts(c *ui.Context) {
-	if e.closed {
-		return
-	}
-	if e.ocr != nil && c.Shortcut(0, ui.KeyEscape) {
-		e.ocr.back()
-		return
-	}
-	if !c.FocusTakesText() && !e.busy {
-		if c.Shortcut(ui.Cmd, ui.KeyZ) {
+func (e *Editor) shortcuts() {
+	c := ui.Current()
+	ui.Shortcut(ui.Cmd, ui.KeyZ, func() {
+		if !c.FocusTakesText() && !e.busy {
 			e.undo(false)
 		}
-		if c.Shortcut(ui.Cmd|ui.Shift, ui.KeyZ) || c.Shortcut(ui.Cmd, ui.KeyY) {
-			e.undo(true)
-		}
-		if c.Shortcut(ui.Cmd, ui.KeyC) {
+	})
+	for _, key := range []struct {
+		mods ui.Modifiers
+		key  ui.Key
+	}{{ui.Cmd | ui.Shift, ui.KeyZ}, {ui.Cmd, ui.KeyY}} {
+		ui.Shortcut(key.mods, key.key, func() {
+			if !c.FocusTakesText() && !e.busy {
+				e.undo(true)
+			}
+		})
+	}
+	ui.Shortcut(ui.Cmd, ui.KeyC, func() {
+		if !c.FocusTakesText() && !e.busy {
 			e.export(false)
 		}
-	}
-	if c.Shortcut(ui.Cmd, ui.KeyS) && !e.busy {
-		e.export(true)
-	}
-	if !e.textComposing && c.Shortcut(0, ui.KeyEscape) && !e.busy {
+	})
+	ui.Shortcut(ui.Cmd, ui.KeyS, func() {
+		if !e.busy {
+			e.export(true)
+		}
+	})
+	ui.Shortcut(0, ui.KeyEscape, func() {
+		if e.closed || e.textComposing {
+			return
+		}
+		if e.ocr != nil {
+			e.ocr.back()
+			return
+		}
+		if e.busy {
+			return
+		}
 		if e.textEdit != nil {
 			e.cancelText()
 			e.canvas.Focus()
@@ -167,5 +183,6 @@ func (e *Editor) shortcuts(c *ui.Context) {
 		} else {
 			e.close()
 		}
-	}
+		e.state.Refresh()
+	})
 }

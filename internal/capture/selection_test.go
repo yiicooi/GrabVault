@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"grabvault/internal/testutil"
@@ -23,16 +24,16 @@ func selectionTestView(w, h, viewW, viewH int) (*selection, *ui.Tester) {
 	cancel() // Keep native background work out of the input-only fixtures.
 	a := New(Config{Context: ctx})
 	a.capturing = true
-	s := &selection{host: a, active: -1, frames: []frozen{{image: im, bitmap: ui.NewBitmap(im)}}, canvases: make([]ui.Handle, 1)}
+	s := &selection{host: a, active: -1, frames: []frozen{{image: im, bitmap: ui.NewBitmap(im)}}, canvases: make([]ui.Element, 1)}
 	a.selection = s
-	return s, ui.NewTester(func(c *ui.Context) { s.view(c, 0) }, viewW, viewH)
+	return s, ui.NewTester(func() { s.view(0) }, float32(viewW), float32(viewH))
 }
 
 func dragSelection(tt *ui.Tester, from, to image.Point) {
 	tt.Advance(time.Second) // Distinct gestures, not a double-click confirmation.
-	tt.Press(float32(from.X), float32(from.Y))
-	tt.Move(float32(to.X), float32(to.Y))
-	tt.Release(float32(to.X), float32(to.Y))
+	tt.Press(ui.Point{X: float32(from.X), Y: float32(from.Y)}, 0)
+	tt.MoveTo(ui.Point{X: float32(to.X), Y: float32(to.Y)})
+	tt.Release(ui.Point{X: float32(to.X), Y: float32(to.Y)})
 }
 
 func TestSelectionReleaseKeepsAdjustableFrozenArea(t *testing.T) {
@@ -50,8 +51,8 @@ func TestSelectionReleaseKeepsAdjustableFrozenArea(t *testing.T) {
 	if tt.Image().RGBAAt(200, 200) != s.frames[0].image.RGBAAt(200, 200) {
 		t.Fatal("selected pixels changed after releasing the mouse")
 	}
-	tt.Move(200, 220)
-	if tt.Cursor() != ui.CursorMove {
+	tt.MoveTo(ui.Point{X: 200, Y: 220})
+	if tt.Cursor() != style.CursorMove {
 		t.Fatal("selection interior doesn't show a move cursor")
 	}
 	dragSelection(tt, image.Pt(200, 220), image.Pt(260, 250))
@@ -73,21 +74,21 @@ func TestSelectionAllResizeHandles(t *testing.T) {
 		name     string
 		from, to image.Point
 		want     image.Rectangle
-		cursor   ui.Cursor
+		cursor   style.CursorShape
 	}{
-		{"left", image.Pt(100, 200), image.Pt(50, 160), image.Rect(50, 100, 300, 300), ui.CursorResizeEW},
-		{"right", image.Pt(300, 200), image.Pt(370, 250), image.Rect(100, 100, 370, 300), ui.CursorResizeEW},
-		{"top", image.Pt(200, 100), image.Pt(240, 60), image.Rect(100, 60, 300, 300), ui.CursorResizeNS},
-		{"bottom", image.Pt(200, 300), image.Pt(240, 390), image.Rect(100, 100, 300, 390), ui.CursorResizeNS},
-		{"top-left", image.Pt(100, 100), image.Pt(50, 60), image.Rect(50, 60, 300, 300), ui.CursorResizeNWSE},
-		{"top-right", image.Pt(300, 100), image.Pt(350, 60), image.Rect(100, 60, 350, 300), ui.CursorResizeNESW},
-		{"bottom-left", image.Pt(100, 300), image.Pt(50, 350), image.Rect(50, 100, 300, 350), ui.CursorResizeNESW},
-		{"bottom-right", image.Pt(300, 300), image.Pt(350, 360), image.Rect(100, 100, 350, 360), ui.CursorResizeNWSE},
+		{"left", image.Pt(100, 200), image.Pt(50, 160), image.Rect(50, 100, 300, 300), style.CursorResizeEW},
+		{"right", image.Pt(300, 200), image.Pt(370, 250), image.Rect(100, 100, 370, 300), style.CursorResizeEW},
+		{"top", image.Pt(200, 100), image.Pt(240, 60), image.Rect(100, 60, 300, 300), style.CursorResizeNS},
+		{"bottom", image.Pt(200, 300), image.Pt(240, 390), image.Rect(100, 100, 300, 390), style.CursorResizeNS},
+		{"top-left", image.Pt(100, 100), image.Pt(50, 60), image.Rect(50, 60, 300, 300), style.CursorResizeNWSE},
+		{"top-right", image.Pt(300, 100), image.Pt(350, 60), image.Rect(100, 60, 350, 300), style.CursorResizeNESW},
+		{"bottom-left", image.Pt(100, 300), image.Pt(50, 350), image.Rect(50, 100, 300, 350), style.CursorResizeNESW},
+		{"bottom-right", image.Pt(300, 300), image.Pt(350, 360), image.Rect(100, 100, 350, 360), style.CursorResizeNWSE},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, tt := selectionTestView(640, 480, 640, 480)
 			dragSelection(tt, image.Pt(100, 100), image.Pt(300, 300))
-			tt.Move(float32(tc.from.X), float32(tc.from.Y))
+			tt.MoveTo(ui.Point{X: float32(tc.from.X), Y: float32(tc.from.Y)})
 			if tt.Cursor() != tc.cursor {
 				t.Fatalf("wrong resize cursor: %v", tt.Cursor())
 			}
@@ -121,8 +122,8 @@ func TestSelectionCanceledAdjustmentsRestoreArea(t *testing.T) {
 	dragSelection(tt, image.Pt(100, 120), image.Pt(300, 320))
 	for _, from := range []image.Point{image.Pt(200, 220), image.Pt(300, 320), image.Pt(500, 80)} {
 		tt.Advance(time.Second)
-		tt.Press(float32(from.X), float32(from.Y))
-		tt.Move(550, 400)
+		tt.Press(ui.Point{X: float32(from.X), Y: float32(from.Y)}, 0)
+		tt.MoveTo(ui.Point{X: 550, Y: 400})
 		tt.CancelPress()
 		if !s.selected || s.active != 0 || s.area() != image.Rect(100, 120, 300, 320) {
 			t.Fatal("canceled gesture changed the previous selection", s.area())
@@ -163,11 +164,11 @@ func TestSelectionCanRedrawOnAnotherDisplay(t *testing.T) {
 	s, first := selectionTestView(640, 480, 640, 480)
 	im := image.NewRGBA(image.Rect(0, 0, 800, 600))
 	s.frames = append(s.frames, frozen{image: im, bitmap: ui.NewBitmap(im)})
-	s.canvases = append(s.canvases, ui.Handle{})
-	second := ui.NewTester(func(c *ui.Context) { s.view(c, 1) }, 800, 600)
+	s.canvases = append(s.canvases, ui.Element{})
+	second := ui.NewTester(func() { s.view(1) }, float32(800), float32(600))
 	dragSelection(first, image.Pt(100, 120), image.Pt(300, 320))
-	second.Press(40, 60)
-	second.Move(240, 260)
+	second.Press(ui.Point{X: 40, Y: 60}, 0)
+	second.MoveTo(ui.Point{X: 240, Y: 260})
 	second.CancelPress()
 	if s.active != 0 || !s.selected || s.area() != image.Rect(100, 120, 300, 320) {
 		t.Fatal("canceled cross-display redraw lost the original selection")

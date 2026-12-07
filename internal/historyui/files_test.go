@@ -32,7 +32,7 @@ func TestFilePreviewFilterOpenAndCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.Reload()
-	tt := ui.NewTester(a.view, 1000, 680)
+	tt := ui.NewTester(a.view, float32(1000), float32(680))
 	if err := tt.Click("文件"); err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestFilePreviewLayoutInBothThemes(t *testing.T) {
 	a.Filter(history.Query{Category: history.FilePaths})
 	for _, size := range [][2]int{{1000, 680}, {800, 500}} {
 		a.loadPreview(e)
-		tt := ui.NewTester(a.view, size[0], size[1])
+		tt := ui.NewTester(a.view, float32(size[0]), float32(size[1]))
 		for _, dark := range []bool{false, true} {
 			tt.SetDark(dark)
 			for _, label := range []string{"文件预览列表", "文件路径 " + paths[0], "打开文件 " + paths[0], "打开文件 " + paths[1], "复制内容"} {

@@ -2,15 +2,19 @@ package capture
 
 import (
 	"fmt"
+	"grabvault/internal/uikit"
 	"math"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"grabvault/internal/annotate"
 	"grabvault/internal/l10n"
 )
 
-func (s *selection) view(c *ui.Context, index int) {
+func (s *selection) view(index int) {
+	s.state.Mount()
+	c := ui.Current()
 	if s.closed {
 		return
 	}
@@ -18,17 +22,19 @@ func (s *selection) view(c *ui.Context, index int) {
 	if s.selected && s.active == index {
 		s.ensureEditor(index)
 	}
-	cursor := s.cursor
-	if cursor == ui.CursorDefault {
-		cursor = ui.CursorCrosshair
-	}
 	// The toolbar is a sibling of the raw-input canvas so its buttons receive
 	// their own clicks instead of starting another selection gesture.
-	ui.Box(c).Fill().Children(func() {
-		ui.Box(c.Key("selection")).Label(l10n.T("截图选区画布")).Fill().Focusable().AutoFocus().Cursor(cursor).Bind(&s.canvases[index]).Draw(func(p *ui.Painter, r ui.Rect) {
+	ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		uikit.Pointer(ui.Box().Key("selection").Label(l10n.T("截图选区画布")).Style(style.Width(style.Fill), style.Height(style.Fill), style.Cursor(func() style.CursorShape {
+			s.state.Track()
+			if s.cursor == style.CursorDefault {
+				return style.CursorCrosshair
+			}
+			return s.cursor
+		})).Focusable().AutoFocus().Ref(&s.canvases[index]).Draw(func(p *ui.Painter, r ui.Rect) {
 			fit := annotate.FitImage(float64(r.W), float64(r.H), f.image.Bounds().Dx(), f.image.Bounds().Dy())
 			p.Image(f.bitmap, ui.Rect{X: r.X + float32(fit.X), Y: r.Y + float32(fit.Y), W: float32(fit.W), H: float32(fit.H)}, ui.FillBox)
-			shade := ui.RGBA(0, 0, 0, 0.55)
+			shade := style.RGBA(0, 0, 0, 0.55)
 			if s.active != index || !s.dragging && !s.selected {
 				p.Fill(r, shade, 0)
 			} else {
@@ -44,14 +50,14 @@ func (s *selection) view(c *ui.Context, index int) {
 					preview.X, preview.Y = preview.X+r.X, preview.Y+r.Y
 					p.Clip(cut, 0, func() { p.Image(s.edit.bitmap, preview, ui.FillBox) })
 				}
-				blue := ui.RGB(55, 132, 255)
-				p.Stroke(cut, blue, 0, 1.5)
+				blue := style.RGB(55, 132, 255)
+				p.Border(cut, blue, 1.5, 0)
 				for _, point := range []ui.Point{
 					{X: cut.X, Y: cut.Y}, {X: cut.X + cut.W/2, Y: cut.Y}, {X: cut.X + cut.W, Y: cut.Y},
 					{X: cut.X, Y: cut.Y + cut.H/2}, {X: cut.X + cut.W, Y: cut.Y + cut.H/2},
 					{X: cut.X, Y: cut.Y + cut.H}, {X: cut.X + cut.W/2, Y: cut.Y + cut.H}, {X: cut.X + cut.W, Y: cut.Y + cut.H},
 				} {
-					p.Fill(ui.Rect{X: point.X - 5, Y: point.Y - 5, W: 10, H: 10}, ui.RGB(255, 255, 255), 5)
+					p.Fill(ui.Rect{X: point.X - 5, Y: point.Y - 5, W: 10, H: 10}, style.RGB(255, 255, 255), 5)
 					p.Fill(ui.Rect{X: point.X - 3.5, Y: point.Y - 3.5, W: 7, H: 7}, blue, 3.5)
 				}
 				labelW := min(float32(252), r.W-16)
@@ -72,21 +78,22 @@ func (s *selection) view(c *ui.Context, index int) {
 					}
 				}
 				position := area.Min.Add(f.display.Bounds.Min)
-				p.Fill(ui.Rect{X: labelX, Y: labelY, W: labelW, H: 28}, ui.RGBA(15, 20, 30, 0.86), 10)
-				p.Text(labelX+10, labelY+6, fmt.Sprintf("%d, %d · %d × %d px", position.X, position.Y, area.Dx(), area.Dy()), 13, ui.RGB(255, 255, 255))
+				p.Fill(ui.Rect{X: labelX, Y: labelY, W: labelW, H: 28}, style.RGBA(15, 20, 30, 0.86), 10)
+				p.Text(p.ShapeText(fmt.Sprintf("%d, %d · %d × %d px", position.X, position.Y, area.Dx(), area.Dy()), style.Of(style.FontSize(13)), 0), labelX+10, labelY+6, style.RGB(255, 255, 255))
 			}
 			if !s.selected {
-				p.Fill(ui.Rect{X: r.X + 20, Y: r.Y + 20, W: min(350, r.W-40), H: 40}, ui.RGBA(15, 20, 30, 0.86), 8)
-				p.Text(r.X+32, r.Y+30, "拖动框选区域 · 松开后可调整 · Esc 取消", 14, ui.RGB(255, 255, 255))
+				p.Fill(ui.Rect{X: r.X + 20, Y: r.Y + 20, W: min(350, r.W-40), H: 40}, style.RGBA(15, 20, 30, 0.86), 8)
+				p.Text(p.ShapeText("拖动框选区域 · 松开后可调整 · Esc 取消", style.Of(style.FontSize(14)), 0), r.X+32, r.Y+30, style.RGB(255, 255, 255))
 			}
-		}).HandleInput(func(ev ui.InputEvent) bool {
+		}), func(ev ui.PointerEvent) bool {
+			defer s.state.Refresh()
 			if s.closed {
 				return false
 			}
 			if s.edit != nil && s.edit.busy {
 				return true
 			}
-			bounds := s.canvases[index].Bounds(c)
+			bounds := s.canvases[index].Bounds()
 			fit := annotate.FitImage(float64(bounds.W), float64(bounds.H), f.image.Bounds().Dx(), f.image.Bounds().Dy())
 			if fit.Scale <= 0 {
 				return false
@@ -97,10 +104,10 @@ func (s *selection) view(c *ui.Context, index int) {
 			// selected annotation tool; crop mode keeps ordinary dragging.
 			if s.edit != nil && s.editIndex == index && s.selected && !s.dragging {
 				e := s.edit
-				if e.draft != nil && (ev.Kind == ui.InputPointerMove || ev.Kind == ui.InputPointerUp) {
+				if e.draft != nil && (ev.Kind == ui.PointerMove || ev.Kind == ui.PointerRelease || ev.Kind == ui.PointerCancel) {
 					return s.annotationInput(index, ev, point, tolerance)
 				}
-				if ev.Kind == ui.InputPointerDown && ev.Button == 0 && e.tool != adjustSelection {
+				if ev.Kind == ui.PointerPress && ev.Button == 0 && e.tool != adjustSelection {
 					hit := selectionHit(s.area(), point, tolerance)
 					if hit != selectionDraw && hit != selectionMove {
 						e.commitText()
@@ -115,7 +122,7 @@ func (s *selection) view(c *ui.Context, index int) {
 				}
 			}
 			switch ev.Kind {
-			case ui.InputPointerDown:
+			case ui.PointerPress:
 				if ev.Button != 0 || !inside {
 					return false
 				}
@@ -124,48 +131,73 @@ func (s *selection) view(c *ui.Context, index int) {
 				}
 				s.beginDrag(index, point, tolerance, ev.Clicks)
 				return true
-			case ui.InputPointerMove:
+			case ui.PointerMove:
 				if s.dragging && s.active == index {
 					s.updateDrag(point)
 					s.invalidate()
 					return true
 				}
-				cursor := ui.CursorCrosshair
+				cursor := style.CursorCrosshair
 				if s.selected && s.active == index {
 					hit := selectionHit(s.area(), point, tolerance)
 					cursor = selectionCursor(hit)
 					if s.edit != nil && s.edit.tool != adjustSelection && hit == selectionMove {
-						cursor = ui.CursorCrosshair
+						cursor = style.CursorCrosshair
 					}
 				}
 				if cursor != s.cursor {
 					s.cursor = cursor
 					return true
 				}
-			case ui.InputPointerUp:
+			case ui.PointerRelease, ui.PointerCancel:
 				if s.dragging && s.active == index {
-					s.endDrag(point, ev.Canceled)
+					s.endDrag(point, (ev.Kind == ui.PointerCancel))
 					return true
 				}
 			}
 			return false
 		}).Children(func() {
-			if s.edit != nil && s.editIndex == index && s.selected && !s.dragging {
-				s.edit.canvas = s.canvases[index]
-				w, h := c.Size()
-				fit := annotate.FitImage(float64(w), float64(h), f.image.Bounds().Dx(), f.image.Bounds().Dy())
-				s.edit.inlineText(c, fit, w, h)
+			ui.DynamicOn(func() *Editor {
+				s.state.Track()
+				if s.selected && !s.dragging && s.editIndex == index {
+					return s.edit
+				}
+				return nil
+			}, func(e *Editor) {
+				if e != nil {
+					e.canvas = s.canvases[index]
+					e.inlineText()
+				}
+			})
+		})
+		if s.edit != nil {
+			s.edit.state.Mount()
+		}
+		ui.Effect(func() {
+			s.state.Track()
+			if s.edit != nil {
+				s.edit.state.Track()
+			}
+			s.canvases[index].Repaint()
+		})
+
+		s.overlayControls(index)
+	})
+	ui.Shortcut(0, ui.KeyEscape, func() {
+		if s.edit != nil && s.editIndex == index && s.selected {
+			return
+		}
+		s.cancel()
+	})
+	ui.DynamicOn(func() *Editor { s.state.Track(); return s.edit }, func(e *Editor) {
+		if e == nil {
+			return
+		}
+		e.shortcuts()
+		ui.Shortcut(0, ui.KeyEnter, func() {
+			if !e.closed && !e.busy && !e.textComposing && !c.FocusTakesText() {
+				s.confirm()
 			}
 		})
-		s.overlayControls(c, index)
 	})
-	if s.edit != nil && s.editIndex == index && s.selected {
-		e := s.edit
-		e.shortcuts(c)
-		if !e.closed && !e.busy && !e.textComposing && !c.FocusTakesText() && c.Shortcut(0, ui.KeyEnter) {
-			s.confirm()
-		}
-	} else if c.Shortcut(0, ui.KeyEscape) {
-		s.cancel()
-	}
 }

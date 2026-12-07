@@ -35,7 +35,7 @@ func TestClipboardResultRevealsHistoryThroughFeatureBoundary(t *testing.T) {
 	if q.Search != "" || q.Category != "" || q.Favorite || !ok || selected.ID != entry.ID {
 		t.Fatal("clipboard result didn't clear filters and select the copied record")
 	}
-	tt := ui.NewTester(a.historyView.View, 1000, 680)
+	tt := ui.NewTester(a.historyView.View, float32(1000), float32(680))
 	if !tt.HasText("跨模块历史刷新") {
 		t.Fatal("copied history wasn't visible")
 	}
@@ -43,7 +43,7 @@ func TestClipboardResultRevealsHistoryThroughFeatureBoundary(t *testing.T) {
 func TestCapacityStateAndPreferencesStayConnected(t *testing.T) {
 	a := featureTestApp(t)
 	a.clipboardChanged(history.Entry{}, history.ErrCapacity)
-	tt := ui.NewTester(a.historyView.View, 1000, 680)
+	tt := ui.NewTester(a.historyView.View, float32(1000), float32(680))
 	if _, ok := tt.Find("清理空间"); !ok {
 		t.Fatal("capacity failure wasn't passed to history")
 	}

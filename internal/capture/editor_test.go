@@ -22,12 +22,12 @@ func textTestEditor(t *testing.T) (*Editor, *ui.Tester) {
 		t.Fatal(err)
 	}
 	e := &Editor{host: New(Config{Context: ctx}), doc: doc, bitmap: ui.NewBitmap(doc.Base), tool: annotate.Text, color: "红色", width: "3"}
-	return e, ui.NewTester(e.view, 616, 444)
+	return e, ui.NewTester(e.view, float32(616), float32(444))
 }
 
 func TestEditorInlineTextCreateEditCancelUndo(t *testing.T) {
 	e, tt := textTestEditor(t)
-	tt.ClickAt(108, 88)
+	tt.ClickAt(ui.Point{X: 108, Y: 88})
 	field, ok := tt.Find("图中文字编辑框")
 	if !ok || field.X < 100 || field.X > 108 || field.Y < 80 || field.Y > 88 || !tt.Focused("图中文字编辑框") {
 		t.Fatalf("text field isn't focused at the click: %+v, %t", field, ok)
@@ -44,7 +44,7 @@ func TestEditorInlineTextCreateEditCancelUndo(t *testing.T) {
 		t.Fatalf("text wasn't committed with explicit newlines: %+v", e.doc.Marks)
 	}
 	original := e.doc.Marks[0]
-	tt.ClickAt(110, 90)
+	tt.ClickAt(ui.Point{X: 110, Y: 90})
 	if e.textEdit == nil || e.textEdit.index != 0 || len(e.previewMarks()) != 0 {
 		t.Fatal("existing text wasn't opened in place / excluded from preview")
 	}
@@ -54,7 +54,7 @@ func TestEditorInlineTextCreateEditCancelUndo(t *testing.T) {
 	if e.textEdit != nil || e.doc.Marks[0] != original || len(e.previewMarks()) != 1 {
 		t.Fatal("Escape changed the existing annotation")
 	}
-	tt.ClickAt(110, 90)
+	tt.ClickAt(ui.Point{X: 110, Y: 90})
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("修改后的中文")
 	tt.Key(0, ui.KeyEnter)
@@ -73,7 +73,7 @@ func TestEditorInlineTextCreateEditCancelUndo(t *testing.T) {
 	if e.doc.Marks[0].Text != "修改后的中文" {
 		t.Fatal("redo didn't restore edited text")
 	}
-	tt.ClickAt(110, 90)
+	tt.ClickAt(ui.Point{X: 110, Y: 90})
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Key(0, ui.KeyBackspace)
 	tt.Key(0, ui.KeyEnter)
@@ -90,7 +90,7 @@ func TestEditorInlineTextCreateEditCancelUndo(t *testing.T) {
 
 func TestEditorInlineTextSwitchToolsAndStyle(t *testing.T) {
 	e, tt := textTestEditor(t)
-	tt.ClickAt(108, 88)
+	tt.ClickAt(ui.Point{X: 108, Y: 88})
 	tt.Type("直接输入")
 	if err := tt.Click("蓝色"); err != nil {
 		t.Fatal(err)
@@ -108,7 +108,7 @@ func TestEditorInlineTextSwitchToolsAndStyle(t *testing.T) {
 	if err := tt.Click("文字"); err != nil {
 		t.Fatal(err)
 	}
-	tt.ClickAt(400, 200)
+	tt.ClickAt(ui.Point{X: 400, Y: 200})
 	tt.Type("取消新文字")
 	tt.Key(0, ui.KeyEscape)
 	if len(e.doc.Marks) != 1 {
@@ -118,7 +118,7 @@ func TestEditorInlineTextSwitchToolsAndStyle(t *testing.T) {
 
 func TestEditorInlineTextIMEEnterDoesNotCommit(t *testing.T) {
 	e, tt := textTestEditor(t)
-	tt.ClickAt(108, 88)
+	tt.ClickAt(ui.Point{X: 108, Y: 88})
 	tt.Compose("zhong", 5)
 	tt.Key(0, ui.KeyEnter)
 	if e.textEdit == nil || len(e.doc.Marks) != 0 {
@@ -149,7 +149,7 @@ func TestEditorWindowFitsCaptureAndToolbar(t *testing.T) {
 		}
 		doc, _ := annotate.New(image.NewRGBA(image.Rect(0, 0, tc.w, tc.h)), image.Rect(0, 0, tc.w, tc.h))
 		e := &Editor{doc: doc, bitmap: ui.NewBitmap(editorPreview(doc.Base)), tool: annotate.Arrow, color: "红色", width: "3"}
-		tt := ui.NewTester(e.view, w, h)
+		tt := ui.NewTester(e.view, float32(w), float32(h))
 		for _, label := range []string{"矩形", "箭头", "文字", "马赛克", "撤销", "重做", "复制", "另存 PNG", "关闭", "红色", "黑色", "标注粗细"} {
 			r, ok := tt.Find(label)
 			if !ok || r.X < 0 || r.Y < 0 || r.X+r.W > float32(w)+1 || r.Y+r.H > float32(h)+1 {
@@ -172,9 +172,10 @@ func TestEditorWindowFitsCaptureAndToolbar(t *testing.T) {
 
 func TestEditorInlineTextStaysAtImageAnchorAfterResize(t *testing.T) {
 	e, tt := textTestEditor(t)
-	tt.ClickAt(508, 258)
+	tt.ClickAt(ui.Point{X: 508, Y: 258})
 	tt.Type("靠近边缘的文字")
-	tt.SetSize(416, 300)
+	tt.Resize(416, 300)
+	tt.Frame()
 	canvas, _ := tt.Find("截图画布")
 	field, ok := tt.Find("图中文字编辑框")
 	fit := annotate.FitImage(float64(canvas.W), float64(canvas.H), 600, 320)
@@ -191,8 +192,9 @@ func TestEditorInlineTextStaysAtImageAnchorAfterResize(t *testing.T) {
 
 func TestEditorInlineTextDragUsesImageScale(t *testing.T) {
 	e, tt := textTestEditor(t)
-	tt.SetSize(416, 300)
-	tt.ClickAt(108, 88)
+	tt.Resize(416, 300)
+	tt.Frame()
+	tt.ClickAt(ui.Point{X: 108, Y: 88})
 	tt.Type("缩放后移动")
 	from := e.textEdit.mark.From
 	canvas, _ := tt.Find("截图画布")
@@ -202,10 +204,10 @@ func TestEditorInlineTextDragUsesImageScale(t *testing.T) {
 		t.Fatal("text drag handle missing")
 	}
 	x, y := handle.X+handle.W/2, handle.Y+handle.H/2
-	tt.Press(x, y)
-	tt.Move(x+40, y+20)
-	tt.Move(x+80, y+40)
-	tt.Release(x+80, y+40)
+	tt.Press(ui.Point{X: x, Y: y}, 0)
+	tt.MoveTo(ui.Point{X: x + 40, Y: y + 20})
+	tt.MoveTo(ui.Point{X: x + 80, Y: y + 40})
+	tt.Release(ui.Point{X: x + 80, Y: y + 40})
 	want := from.Add(image.Pt(int(math.Round(80/fit.Scale)), int(math.Round(40/fit.Scale))))
 	if e.textEdit == nil || e.textEdit.mark.From != want || !tt.Focused("图中文字编辑框") {
 		t.Fatalf("scaled drag didn't track image pixels: got %+v, want %v", e.textEdit, want)
@@ -218,7 +220,7 @@ func TestEditorInlineTextDragUsesImageScale(t *testing.T) {
 
 func TestEditorThicknessRangeAndInlineStyle(t *testing.T) {
 	e, tt := textTestEditor(t)
-	tt.ClickAt(108, 88)
+	tt.ClickAt(ui.Point{X: 108, Y: 88})
 	tt.Type("文字粗细")
 	for _, want := range []int{4, 9, 16, 3} {
 		if err := tt.Click("标注粗细"); err != nil {

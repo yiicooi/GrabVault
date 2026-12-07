@@ -183,7 +183,7 @@ func TestHistoryTabClicksKeepSelectionAndCollectionScope(t *testing.T) {
 	s.rows[2].Category = history.Links
 	s.rows[3].Category = history.Code
 	a.reload(true)
-	tt := ui.NewTester(a.view, 1000, 680)
+	tt := ui.NewTester(a.view, float32(1000), float32(680))
 	if err := tt.Click("链接"); err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,7 @@ func TestHistoryTabClicksKeepSelectionAndCollectionScope(t *testing.T) {
 func TestHistoryTabsScrollbarGutterAndScrollPagination(t *testing.T) {
 	a, _ := pagingTestApp(250)
 	a.reload(true)
-	tt := ui.NewTester(a.view, 1000, 680)
+	tt := ui.NewTester(a.view, float32(1000), float32(680))
 	if !tt.HasText("全部 250") || !tt.HasText("文字 250") {
 		t.Fatal("tab counts aren't from the whole result set")
 	}
@@ -245,7 +245,7 @@ func TestHistoryTabsScrollbarGutterAndScrollPagination(t *testing.T) {
 		t.Fatal("first frame eagerly loaded more pages")
 	}
 	for i := 0; i < 20 && len(a.items) == 100; i++ {
-		tt.Scroll(100, 300, 0, 600)
+		tt.Scroll(ui.Point{X: 100, Y: 300}, 0, 600)
 		tt.Frame()
 	}
 	if len(a.items) != 200 {
@@ -254,8 +254,8 @@ func TestHistoryTabsScrollbarGutterAndScrollPagination(t *testing.T) {
 	testutil.WritePreview(t, tt.Image(), "history-paged.png")
 	for _, size := range [][2]int{{800, 500}, {1000, 680}} {
 		a.counts = history.CategoryCounts{history.Words: 100000, history.Links: 100000, history.Pictures: 100000, history.Code: 100000, history.FilePaths: 100000}
-		a.list = ui.ListState{}
-		tt = ui.NewTester(a.view, size[0], size[1])
+		a.list = nil
+		tt = ui.NewTester(a.view, float32(size[0]), float32(size[1]))
 		for _, label := range []string{"搜索历史", "全部", "文字", "链接", "图片", "代码", "文件", "全部记录", "筛选收藏", "筛选备注", "筛选置顶", "复制内容"} {
 			r, ok := tt.Find(label)
 			if !ok || r.X < 0 || r.Y < 0 || r.X+r.W > float32(size[0])+1 || r.Y+r.H > float32(size[1])+1 {
@@ -279,7 +279,7 @@ func TestCopiedEntryClearsFiltersAndRevealsItsPage(t *testing.T) {
 	if a.filter != "全部" || a.collection != "" || a.query != "" || a.pageStart != 600 || a.items[a.selected].ID != 623 || a.revealCopied {
 		t.Fatalf("copy wasn't revealed: page=%d selected=%d query=%+v", a.pageStart, a.selected, a.historyQuery())
 	}
-	tt := ui.NewTester(a.view, 1000, 680)
+	tt := ui.NewTester(a.view, float32(1000), float32(680))
 	tt.Frame()
 	r, ok := tt.Find("历史记录 623")
 	if !ok || r.Y < 0 || r.Y+r.H > 680 || a.previewID != 623 {

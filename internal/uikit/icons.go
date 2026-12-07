@@ -1,6 +1,7 @@
 package uikit
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"grabvault/internal/l10n"
@@ -24,16 +25,16 @@ var (
 	CleanIcon      = ActionSVG(`<path d="m14 3 7 7-8 8-7-7 8-8ZM6 11l-4 7 4 4 7-4M9 14l-5 6M13 6l5 5"/>`, false)
 )
 
-func IconAction(c *ui.Context, icon *ui.SVG, label string, active, primary bool) ui.Element {
+func IconAction(icon *ui.SVG, label string, active, primary bool) ui.Element {
 	var b ui.Element
 	if primary {
-		b = ui.PrimaryButton(c, "")
+		b = ui.PrimaryButton("")
 	} else {
-		b = ui.Button(c, "")
+		b = ui.Button("")
 	}
-	b = b.Label(l10n.T(label)).Tooltip(l10n.T(label)).Size(38, 38).Padding(8).Radius(9)
+	b = b.Label(l10n.T(label)).Tooltip(l10n.T(label)).Style(s.Width(38), s.Height(38)).Style(s.Padding(8)).Style(s.Radius(9))
 	if active {
-		b = b.Background(c.Theme().Selection).TextColor(c.Theme().Accent)
+		b = b.Style(s.Background(s.Palette.Selection)).Style(s.TextColor(s.Palette.Accent))
 	}
-	return b.Children(func() { ui.Icon(c, icon).FontSize(19) })
+	return b.Children(func() { ui.Icon(icon).Style(s.FontSize(19)) })
 }

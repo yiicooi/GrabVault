@@ -4,6 +4,7 @@ package historyui
 import (
 	"context"
 	"errors"
+	"grabvault/internal/uikit"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -36,11 +37,12 @@ type Config struct {
 }
 
 type Controller struct {
+	state                     uikit.State
 	config                    Config
 	win                       *mygo.Window
 	items                     []history.Entry
 	query, filter, collection string
-	list                      ui.ListState
+	list                      *ui.ListElement[history.Entry, int64]
 	selected                  int
 	latestCopiedID            int64
 	revealCopied              bool
@@ -56,7 +58,7 @@ type Controller struct {
 	previewCancel             context.CancelFunc
 	previewGate               chan struct{}
 	previewVersion            uint64
-	search                    ui.Handle
+	search                    ui.Element
 	usage                     int64
 	queryVersion              uint64
 	queryCancel               context.CancelFunc
@@ -129,8 +131,9 @@ func New(config Config) *Controller {
 }
 func (c *Controller) settings() history.Settings { return c.config.Settings() }
 func (c *Controller) task(fn func())             { c.config.Task(fn) }
-func (c *Controller) update(fn func())           { c.config.Update(fn) }
+func (c *Controller) update(fn func())           { c.config.Update(func() { defer c.state.Refresh(); fn() }) }
 func (c *Controller) report(err error) {
+	defer c.state.Refresh()
 	if err == nil {
 		return
 	}
@@ -140,21 +143,26 @@ func (c *Controller) report(err error) {
 	c.notice(err.Error(), true)
 }
 func (c *Controller) notice(message string, warn bool) {
+	defer c.state.Refresh()
 	c.status = message
 	if c.config.Notice != nil {
 		c.config.Notice(message, warn)
 	}
 }
-func (c *Controller) View(ctx *ui.Context)            { c.view(ctx) }
-func (c *Controller) SetWindow(win *mygo.Window)      { c.win = win }
-func (c *Controller) FocusSearch()                    { c.search.Focus() }
-func (c *Controller) PrepareLatest()                  { c.prepareLatestHistory() }
-func (c *Controller) Copied(id int64)                 { c.copiedEntry(id) }
-func (c *Controller) Reload()                         { c.reload(true) }
-func (c *Controller) OpenCleanup()                    { c.openCleanup() }
-func (c *Controller) SetStatus(message string)        { c.status = message }
-func (c *Controller) SetCapacityBlocked(blocked bool) { c.capacityBlocked = blocked }
-func (c *Controller) Usage() int64                    { return c.usage }
+func (c *Controller) View()                      { c.view() }
+func (c *Controller) SetWindow(win *mygo.Window) { defer c.state.Refresh(); c.win = win }
+func (c *Controller) FocusSearch()               { c.search.Focus() }
+func (c *Controller) PrepareLatest()             { c.prepareLatestHistory() }
+func (c *Controller) Copied(id int64)            { c.copiedEntry(id) }
+func (c *Controller) Refresh()                   { c.state.Refresh() }
+func (c *Controller) Reload()                    { c.reload(true) }
+func (c *Controller) OpenCleanup()               { c.openCleanup() }
+func (c *Controller) SetStatus(message string)   { defer c.state.Refresh(); c.status = message }
+func (c *Controller) SetCapacityBlocked(blocked bool) {
+	defer c.state.Refresh()
+	c.capacityBlocked = blocked
+}
+func (c *Controller) Usage() int64 { return c.usage }
 func (c *Controller) SelectedEntry() (history.Entry, bool) {
 	if c.selected < 0 || c.selected >= len(c.items) {
 		return history.Entry{}, false
@@ -164,6 +172,8 @@ func (c *Controller) SelectedEntry() (history.Entry, bool) {
 
 // Release invalidates outstanding reads before dropping renderer-owned state.
 func (c *Controller) Release() {
+	c.state.Reset()
+
 	if c.queryCancel != nil {
 		c.queryCancel()
 	}
@@ -176,7 +186,8 @@ func (c *Controller) Release() {
 	c.previewID, c.previewText, c.previewImage = 0, "", nil
 	c.previewCode, c.previewFiles, c.previewError = nil, nil, false
 	c.previewLoading, c.previewTruncated = false, false
-	c.search = ui.Handle{}
+	c.search = ui.Element{}
+	c.list = nil
 }
 
 func (c *Controller) Copy(entry history.Entry) { c.copyEntry(entry) }
@@ -185,6 +196,7 @@ func (c *Controller) Query() history.Query     { return c.historyQuery() }
 
 // Filter navigates history using the same search and protection scope as the UI.
 func (c *Controller) Filter(q history.Query) {
+	defer c.state.Refresh()
 	c.query = q.Search
 	c.filter = map[history.Category]string{history.Words: "文字", history.Links: "链接", history.Pictures: "图片", history.Code: "代码", history.FilePaths: "文件"}[q.Category]
 	if c.filter == "" {

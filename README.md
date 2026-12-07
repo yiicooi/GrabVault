@@ -115,7 +115,7 @@ macOS 首次截图需在“系统设置 → 隐私与安全性 → 屏幕与系�
 
 ## 开发
 
-要求 **Go 1.27.3 或更新版本**，依赖固定为 **MyGo v0.11.1**；无需 Node、Bun 或 WebView2。
+要求 **Go 1.27.3 或更新版本**，依赖固定为 **MyGo v1.0.0-beta.4**；无需 Node、Bun 或 WebView2。
 
 ```sh
 go mod download

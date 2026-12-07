@@ -4,6 +4,7 @@ import (
 	"image"
 	"math"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"grabvault/internal/annotate"
@@ -42,10 +43,11 @@ func (s *selection) confirm() {
 }
 
 func (s *selection) reset() {
+	defer s.state.Refresh()
 	s.dropEditor()
 	s.selected, s.dragging, s.active = false, false, -1
 	s.start, s.end = image.Point{}, image.Point{}
-	s.cursor = ui.CursorCrosshair
+	s.cursor = style.CursorCrosshair
 	s.invalidate()
 }
 
@@ -95,24 +97,25 @@ func abs(v int) int {
 	return v
 }
 
-func selectionCursor(mode selectionDrag) ui.Cursor {
+func selectionCursor(mode selectionDrag) style.CursorShape {
 	switch mode {
 	case selectionMove:
-		return ui.CursorMove
+		return style.CursorMove
 	case selectionLeft | selectionTop, selectionRight | selectionBottom:
-		return ui.CursorResizeNWSE
+		return style.CursorResizeNWSE
 	case selectionRight | selectionTop, selectionLeft | selectionBottom:
-		return ui.CursorResizeNESW
+		return style.CursorResizeNESW
 	case selectionLeft, selectionRight:
-		return ui.CursorResizeEW
+		return style.CursorResizeEW
 	case selectionTop, selectionBottom:
-		return ui.CursorResizeNS
+		return style.CursorResizeNS
 	default:
-		return ui.CursorCrosshair
+		return style.CursorCrosshair
 	}
 }
 
 func (s *selection) beginDrag(index int, p image.Point, tolerance, clicks int) {
+	defer s.state.Refresh()
 	mode := selectionDraw
 	if s.selected && s.active == index {
 		mode = selectionHit(s.area(), p, tolerance)
@@ -133,6 +136,7 @@ func (s *selection) beginDrag(index int, p image.Point, tolerance, clicks int) {
 }
 
 func (s *selection) updateDrag(p image.Point) {
+	defer s.state.Refresh()
 	defer s.refreshRegion()
 	if s.dragMode == selectionDraw {
 		s.end = p
@@ -162,6 +166,7 @@ func (s *selection) updateDrag(p image.Point) {
 }
 
 func (s *selection) endDrag(p image.Point, canceled bool) {
+	defer s.state.Refresh()
 	if canceled {
 		old := s.beforeDrag
 		s.active, s.start, s.end, s.selected = old.active, old.start, old.end, old.selected
@@ -178,7 +183,7 @@ func (s *selection) endDrag(p image.Point, canceled bool) {
 			s.edit.ocr.regionChanged()
 		}
 	}
-	s.cursor = ui.CursorCrosshair
+	s.cursor = style.CursorCrosshair
 	if s.selected && !canceled {
 		s.cursor = selectionCursor(selectionHit(s.area(), p, s.dragTolerance))
 	}

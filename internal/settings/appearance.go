@@ -3,6 +3,7 @@ package settings
 // changeAppearance updates every window before starting disk I/O. Writes are
 // serialized; choices made during a write are coalesced into the latest pair.
 func (a *Controller) changeAppearance() {
+	defer a.state.Refresh()
 	a.appearanceRevision++
 	a.status = ""
 	a.config.PreviewAppearance(a.draft)
@@ -12,6 +13,7 @@ func (a *Controller) changeAppearance() {
 }
 
 func (a *Controller) persistAppearance() {
+	defer a.state.Refresh()
 	if a.config.Store == nil {
 		return
 	}
@@ -26,6 +28,7 @@ func (a *Controller) persistAppearance() {
 	a.config.Task(func() {
 		err := a.config.Store.SaveSettings(a.config.Context, next)
 		a.config.Update(func() {
+			defer a.state.Refresh()
 			a.appearanceSaving = false
 			if err == nil {
 				a.config.AppearanceSaved(next)

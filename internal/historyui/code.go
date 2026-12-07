@@ -3,9 +3,10 @@ package historyui
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
+
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
@@ -61,12 +62,12 @@ func prepareCode(text, language string, truncated bool) *codePreview {
 		styleSpan := func(theme *editor.Theme) ui.Span {
 			style := theme.Tokens[kind]
 			color := style.Color
-			if color == (ui.Color{}) {
+			if color == (s.Color{}) {
 				color = theme.Text
 			}
-			span := ui.Span{Text: text, Color: color, Italic: style.Italic}
+			span := ui.Span{Text: text, Style: s.Of(s.TextColor(color), s.Italic(style.Italic))}
 			if style.Bold {
-				span.Weight = 600
+				span.Style = s.Of(span.Style, s.FontWeight(600))
 			}
 			return span
 		}
@@ -101,36 +102,38 @@ type codeScrollKey struct {
 	wrap bool
 }
 
-func (a *Controller) codePreviewView(c *ui.Context) {
+func (a *Controller) codePreviewView() {
+	c := ui.Current()
 	p, t := a.previewCode, c.Theme()
-	ui.Row(c).Padding(0, 18, 8, 18).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, fmt.Sprintf(l10n.T("%s · %d 行"), p.language, p.lines)).FontSize(11).TextColor(t.TextMuted).SingleLine().Grow(1).MinWidth(0)
+	ui.Row().Style(s.Padding(0, 18, 8, 18), s.Gap(8), s.Align(s.Center)).Children(func() {
+		ui.Textf(l10n.T("%s · %d 行"), p.language, p.lines).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		label := "开启换行"
 		if a.codeWrap {
 			label = "关闭换行"
 		}
-		if ui.Button(c, l10n.T(label)).Label(l10n.T("切换代码换行")).Height(26).PaddingX(8).FontSize(11).Clicked() {
+		ui.Button(l10n.T(label)).Label(l10n.T("切换代码换行")).Style(s.Height(26), s.Padding(0, 8, 0, 8), s.FontSize(11)).OnClick(func() {
+			defer a.state.Refresh()
 			a.codeWrap = !a.codeWrap
-		}
+		})
 	})
 	var scroll ui.Element
 	key := codeScrollKey{a.previewID, a.codeWrap}
 	if a.codeWrap {
-		scroll = ui.Scroll(c.Key(key))
+		scroll = ui.ScrollView().Key(key)
 	} else {
-		scroll = ui.ScrollBoth(c.Key(key))
+		scroll = ui.ScrollView().Style(s.Overflow(s.ScrollBoth)).Key(key)
 	}
-	scroll.Label(l10n.T("代码预览滚动区")).Grow(1).Basis(0).MinHeight(0).Padding(4, 18, 16, 18).Children(func() {
+	scroll.Label(l10n.T("代码预览滚动区")).Style(s.Grow(1)).Style(s.Basis(0)).Style(s.MinHeight(0)).Style(s.Padding(4, 18, 16, 18)).Children(func() {
 		spans := p.light
 		if t.Dark {
 			spans = p.dark
 		}
-		code := ui.RichText(c, spans...).Label(l10n.T("代码内容预览")).Font("monospace").FontSize(13).LineHeight(1.6).Selectable()
+		code := ui.Spans(spans).Label(l10n.T("代码内容预览")).Style(s.Font("monospace"), s.FontSize(13), s.LineHeight(1.6)).Selectable()
 		if !a.codeWrap {
-			code.NoWrap()
+			code.Style(s.NoWrap(true))
 		}
 	})
 	if p.truncated {
-		ui.Text(c, l10n.T("预览已截断，复制会保留完整内容")).FontSize(11).TextColor(t.TextMuted).Padding(8, 18).MaxLines(2)
+		ui.Text(l10n.T("预览已截断，复制会保留完整内容")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Padding(8, 18), s.MaxLines(2))
 	}
 }

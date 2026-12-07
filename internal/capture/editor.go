@@ -18,6 +18,7 @@ import (
 )
 
 type Editor struct {
+	state         uikit.State
 	host          *Controller
 	win           *mygo.Window
 	owner         *selection
@@ -30,10 +31,10 @@ type Editor struct {
 	text          string
 	textEdit      *textEdit
 	textSession   uint64
-	textInput     ui.Handle
+	textInput     ui.Element
 	textComposing bool
 	draft         *annotate.Mark
-	canvas        ui.Handle
+	canvas        ui.Element
 	version       uint64
 	rendering     bool
 	busy          bool
@@ -77,6 +78,8 @@ func (a *Controller) newEditor(doc *annotate.Document) *Editor {
 }
 
 func (e *Editor) release() {
+	e.state.Reset()
+
 	e.closed = true
 	if e.ocr != nil {
 		e.ocr.dispose()
@@ -87,7 +90,7 @@ func (e *Editor) release() {
 		e.host.editor = nil
 	}
 	e.doc, e.bitmap, e.draft, e.returnWindows = nil, nil, nil, nil
-	e.canvas, e.textInput = ui.Handle{}, ui.Handle{}
+	e.canvas, e.textInput = ui.Element{}, ui.Element{}
 	e.textEdit, e.text, e.owner = nil, "", nil
 }
 
@@ -156,6 +159,7 @@ func editorPreview(im *image.RGBA) *image.RGBA {
 // Render jobs are coalesced. Mouse input never waits for a full-resolution
 // mosaic or text rasterization, and stale jobs cannot replace a newer frame.
 func (e *Editor) render() {
+	defer e.state.Refresh()
 	e.version++
 	if e.rendering {
 		return
@@ -164,6 +168,7 @@ func (e *Editor) render() {
 }
 
 func (e *Editor) startRender() {
+	defer e.state.Refresh()
 	if e.closed {
 		return
 	}
@@ -181,6 +186,7 @@ func (e *Editor) startRender() {
 	e.host.config.Task(func() {
 		im := editorPreview(renderRegion(base, marks, area))
 		e.win.Update(func() {
+			defer e.state.Refresh()
 			e.rendering = false
 			if e.closed {
 				return

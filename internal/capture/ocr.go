@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"grabvault/internal/history"
@@ -30,6 +31,7 @@ type ocrSession struct {
 
 // Snapshot the original physical pixels, never the preview or rendered marks.
 func (e *Editor) beginOCR() *ocrSession {
+	defer e.state.Refresh()
 	if e.closed || e.busy || e.ocr != nil || e.doc == nil || e.owner != nil && e.owner.dragging {
 		return nil
 	}
@@ -62,6 +64,7 @@ func (e *Editor) extractText() {
 func (s *ocrSession) active() bool { return !s.closed && !s.editor.closed && s.editor.ocr == s }
 
 func (s *ocrSession) start() {
+	defer s.editor.state.Refresh()
 	if !s.active() || s.running || s.copying || s.editor.busy || s.editor.owner != nil && s.editor.owner.dragging {
 		return
 	}
@@ -96,6 +99,7 @@ func (s *ocrSession) start() {
 		}
 		cancel()
 		s.editor.host.config.Update(func() {
+			defer s.editor.state.Refresh()
 			if !s.active() || epoch != s.epoch {
 				return
 			}
@@ -120,12 +124,14 @@ func (s *ocrSession) start() {
 }
 
 func (s *ocrSession) invalidate() {
+	s.editor.state.Refresh()
 	if win := s.editor.win; win != nil && !win.IsDestroyed() {
 		win.Invalidate()
 	}
 }
 
 func (s *ocrSession) dispose() {
+	defer s.editor.state.Refresh()
 	if s.closed {
 		return
 	}
@@ -160,6 +166,7 @@ func (s *ocrSession) back() {
 // Results belong to the captured area. Keep the sidebar open when the crop
 // changes, but require recognition of the new area before copying its text.
 func (s *ocrSession) regionChanged() {
+	defer s.editor.state.Refresh()
 	if !s.active() || s.editor.exportArea() == s.area {
 		return
 	}
@@ -176,6 +183,7 @@ func (s *ocrSession) regionChanged() {
 }
 
 func (s *ocrSession) copyText() {
+	defer s.editor.state.Refresh()
 	if !s.active() || s.running || s.copying || s.editor.busy || strings.TrimSpace(s.text) == "" {
 		return
 	}
@@ -198,6 +206,7 @@ func (s *ocrSession) copyText() {
 		}
 		cancel()
 		config.Update(func() {
+			defer s.editor.state.Refresh()
 			if !s.active() {
 				return
 			}
@@ -231,49 +240,62 @@ func (s *ocrSession) copyText() {
 	})
 }
 
-func (s *ocrSession) view(c *ui.Context) {
-	w, h := c.Size()
-	s.sidebar(c, w, h)
+func (s *ocrSession) view() {
+	s.editor.state.Mount()
+	s.sidebar(0, 0)
 }
 
-func (s *ocrSession) sidebar(c *ui.Context, w, h float32) {
+func (s *ocrSession) sidebar(w, h float32) {
 	if s.closed {
 		return
 	}
-	actionsHeight := float32(32)
-	if w < 260 {
-		actionsHeight = 72
-	}
-	ui.Column(c).Fill().Padding(12).Gap(10).Background(c.Theme().Surface).Children(func() {
-		ui.Row(c).FillWidth().Height(28).Shrink(0).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, l10n.T("提取文字")).FontSize(18).Bold().Grow(1)
-			tip := "收起侧栏 · Esc"
-			if s.running {
-				tip = "取消识别并收起侧栏 · Esc"
-			}
-			if uikit.IconAction(c, closeIcon, "收起文字侧栏", false, false).Tooltip(l10n.T(tip)).Size(28, 28).Disabled(s.copying).Clicked() {
-				s.back()
-			}
+	panel := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(12), style.Gap(10), style.Background(style.Palette.Surface))
+	size := panel.Size()
+	panel.Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.Height(28), style.NoShrink(true), style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Text(l10n.T("提取文字")).Style(style.FontSize(18), style.FontWeight(style.Bold), style.Grow(1))
+			uikit.IconAction(closeIcon, "收起文字侧栏", false, false).Tooltip(func() string {
+				s.editor.state.Track()
+				if s.running {
+					return l10n.T("取消识别并收起侧栏 · Esc")
+				}
+				return l10n.T("收起侧栏 · Esc")
+			}).Style(style.Width(28), style.Height(28)).Disabled(func() bool { s.editor.state.Track(); return s.copying }).OnClick(s.back)
 		})
-		ui.Scroll(c.Key("ocr-sidebar-scroll")).Grow(1).Basis(0).FillWidth().MinHeight(0).Children(func() {
-			ui.Column(c).FillWidth().Height(max(160, h-28-actionsHeight-44)).Gap(10).Children(func() {
-				ui.Text(c, l10n.T("识别自原始截图 · 忽略所有标注，包括马赛克")).FontSize(11).MaxLines(3).TextColor(c.Theme().TextMuted)
-				ui.TextArea(c.Key("ocr-result"), &s.text).Label(l10n.T("识别结果")).Placeholder(l10n.T("识别结果将显示在这里，可编辑后复制")).FillWidth().Grow(1).MinHeight(60).AutoFocus().Disabled(s.running || s.copying)
-				ui.Text(c, l10n.T(s.message)).Label(l10n.T("识别状态")).FontSize(12).MaxLines(3).TextColor(c.Theme().TextMuted)
+		ui.ScrollView().Key("ocr-sidebar-scroll").Style(style.Grow(1), style.Basis(0), style.Width(style.Fill), style.MinHeight(0)).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Height(func() style.Length {
+				sz := size.Get()
+				actions := float32(32)
+				if sz.Width < 260 {
+					actions = 72
+				}
+				return style.Px(max(160, sz.Height-28-actions-44))
+			}), style.Gap(10)).Children(func() {
+				ui.Text(l10n.T("识别自原始截图 · 忽略所有标注，包括马赛克")).Style(style.FontSize(11), style.MaxLines(3), style.TextColor(style.Palette.TextMuted))
+				uikit.TextArea(&s.editor.state, &s.text).Placeholder(l10n.T("识别结果将显示在这里，可编辑后复制")).Key("ocr-result").Label(l10n.T("识别结果")).Style(style.Width(style.Fill), style.Grow(1), style.MinHeight(60)).AutoFocus().Disabled(func() bool { s.editor.state.Track(); return s.running || s.copying })
+				ui.Text(func() string { s.editor.state.Track(); return l10n.T(s.message) }).Label(l10n.T("识别状态")).Style(style.FontSize(12), style.MaxLines(3), style.TextColor(style.Palette.TextMuted))
 			})
 		})
-		actions := func() {
-			if ui.Button(c, l10n.T("重新识别")).FillWidth().Grow(1).Disabled(s.running || s.copying || s.editor.busy).Clicked() {
-				s.start()
+		ui.DynamicOn(func() bool {
+			width := size.Get().Width
+			if width == 0 {
+				width = w
 			}
-			if ui.PrimaryButton(c, l10n.T("复制文字")).FillWidth().Grow(1).Disabled(s.running || s.copying || s.editor.busy || strings.TrimSpace(s.text) == "").Clicked() {
-				s.copyText()
+			return width < 260
+		}, func(narrow bool) {
+			height := float32(32)
+			direction := style.Horizontal
+			if narrow {
+				height = 72
+				direction = style.Vertical
 			}
-		}
-		if w < 260 {
-			ui.Column(c).FillWidth().Height(actionsHeight).Shrink(0).Gap(8).Children(actions)
-		} else {
-			ui.Row(c).FillWidth().Height(actionsHeight).Shrink(0).Gap(8).Children(actions)
-		}
+			ui.Box().Style(style.Direction(direction), style.Width(style.Fill), style.Height(height), style.NoShrink(true), style.Gap(8)).Children(func() {
+				ui.Button(l10n.T("重新识别")).Style(style.Width(style.Fill), style.Grow(1), style.MinWidth(0)).Disabled(func() bool { s.editor.state.Track(); return s.running || s.copying || s.editor.busy }).OnClick(s.start)
+				ui.PrimaryButton(l10n.T("复制文字")).Style(style.Width(style.Fill), style.Grow(1), style.MinWidth(0)).Disabled(func() bool {
+					s.editor.state.Track()
+					return s.running || s.copying || s.editor.busy || strings.TrimSpace(s.text) == ""
+				}).OnClick(s.copyText)
+			})
+		})
 	})
 }

@@ -17,6 +17,7 @@ import (
 )
 
 func (e *Editor) export(save bool) {
+	defer e.state.Refresh()
 	if e.busy || e.closed || e.owner != nil && e.owner.dragging {
 		return
 	}
@@ -42,7 +43,7 @@ func (e *Editor) export(save bool) {
 		if save {
 			path, err = e.saveDialog()
 			if err == nil && path == "" {
-				e.win.Update(func() { e.busy = false; e.message = "已取消保存" })
+				e.win.Update(func() { defer e.state.Refresh(); e.busy = false; e.message = "已取消保存" })
 				return
 			}
 		}
@@ -66,6 +67,7 @@ func (e *Editor) export(save bool) {
 			recorded, historyErr = e.host.config.Store.Add(e.host.config.Context, content)
 		}
 		e.win.Update(func() {
+			defer e.state.Refresh()
 			e.busy = false
 			if e.closed {
 				return

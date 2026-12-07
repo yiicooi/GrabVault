@@ -16,7 +16,7 @@ func TestHistoryViewLayout(t *testing.T) {
 	a.items = []history.Entry{{ID: 1, Kind: history.Text, Name: "你好，GrabVault！", Bytes: 72, Created: time.Date(2026, 11, 30, 18, 0, 0, 0, time.Local), Used: time.Date(2026, 11, 30, 18, 0, 0, 0, time.Local), Pinned: true, Favorite: true, Note: "项目资料：保留这段内容，后续补充使用说明。"}, {ID: 2, Kind: history.Image, Name: "截图 2026-11-30 17:56:02", Bytes: 124000}}
 	a.counts = history.CategoryCounts{history.Words: 1, history.Pictures: 1}
 	for _, size := range [][2]int{{1000, 680}, {800, 500}} {
-		tt := ui.NewTester(a.view, size[0], size[1])
+		tt := ui.NewTester(a.view, float32(size[0]), float32(size[1]))
 		for _, label := range []string{"GrabVault", "GrabVault 图标", "区域截图", "全屏截图", "设置", "按月份清理", "搜索历史", "全部记录", "筛选收藏", "筛选备注", "筛选置顶", "历史列表面板", "内容预览面板", "复制内容", "取消收藏", "取消置顶", "编辑备注", "删除记录"} {
 			r, ok := tt.Find(label)
 			if !ok || r.X < 0 || r.Y < 0 || r.X+r.W > float32(size[0])+1 || r.Y+r.H > float32(size[1])+1 {
@@ -53,7 +53,7 @@ func TestHistoryViewLayout(t *testing.T) {
 
 func TestEmptyHistoryView(t *testing.T) {
 	a := New(Config{})
-	tt := ui.NewTester(a.view, 1000, 680)
+	tt := ui.NewTester(a.view, float32(1000), float32(680))
 	if !tt.HasText("复制一段文字或图片\n它会出现在这里") {
 		t.Fatal("empty-state instructions missing")
 	}

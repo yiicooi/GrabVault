@@ -30,7 +30,7 @@ func TestAppearanceAppliesImmediatelyAndCoalescesWrites(t *testing.T) {
 	a.limitInput, a.settingsMonths = "invalid", "invalid"
 	a.draft.DefaultAnnotationWidth = 16
 	a.draft.HideOnBlur = false
-	tt := ui.NewTester(a.view, windowWidth, windowHeight)
+	tt := ui.NewTester(a.view, float32(windowWidth), float32(windowHeight))
 	for _, label := range []string{"主题：深色", "语言：English", "Theme: Light"} {
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
@@ -68,7 +68,7 @@ func TestAppearanceFailureRestoresSavedChoice(t *testing.T) {
 	store := &settingsStore{err: errors.New("disk unavailable")}
 	var previews []history.Settings
 	a := New(Config{Store: store, Current: func() history.Settings { return current }, PreviewAppearance: func(next history.Settings) { previews = append(previews, next) }, AppearanceSaved: func(history.Settings) { t.Fatal("failed appearance applied") }})
-	tt := ui.NewTester(a.view, windowWidth, windowHeight)
+	tt := ui.NewTester(a.view, float32(windowWidth), float32(windowHeight))
 	if err := tt.Click("主题：深色"); err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestFailedOldAppearanceDoesNotRevertNewerSelection(t *testing.T) {
 	var jobs []func()
 	previews := 0
 	a := New(Config{Store: store, Current: func() history.Settings { return current }, Task: func(fn func()) { jobs = append(jobs, fn) }, PreviewAppearance: func(history.Settings) { previews++ }, AppearanceSaved: func(next history.Settings) { current.Theme, current.Language = next.Theme, next.Language }})
-	tt := ui.NewTester(a.view, windowWidth, windowHeight)
+	tt := ui.NewTester(a.view, float32(windowWidth), float32(windowHeight))
 	if err := tt.Click("主题：深色"); err != nil {
 		t.Fatal(err)
 	}

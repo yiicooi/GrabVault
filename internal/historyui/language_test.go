@@ -21,7 +21,7 @@ func TestEnglishHistoryPreservesClipboardAndNotes(t *testing.T) {
 	a.items = []history.Entry{{ID: 1, Kind: history.Text, Category: history.Words, Name: "设置", Note: "复制", Used: time.Now()}}
 	a.counts = history.CategoryCounts{history.Words: 1}
 	for _, size := range [][2]int{{1000, 680}, {800, 500}} {
-		tt := ui.NewTester(a.view, size[0], size[1])
+		tt := ui.NewTester(a.view, float32(size[0]), float32(size[1]))
 		for _, label := range []string{"Settings", "Region capture", "Full-screen capture", "Copy content", "Delete record", "Filter Favorites", "History list panel", "Content preview panel"} {
 			r, ok := tt.Find(label)
 			if !ok || r.X+r.W > float32(size[0])+1 || r.Y+r.H > float32(size[1])+1 {

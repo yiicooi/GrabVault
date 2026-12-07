@@ -4,6 +4,7 @@ import (
 	"log"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"grabvault/internal/branding"
@@ -21,8 +22,8 @@ var applicationIconBitmap = func() *ui.Bitmap {
 	return bitmap
 }()
 
-func BrandIcon(c *ui.Context, size float32) ui.Element {
-	return ui.Image(c, applicationIconBitmap).Label(l10n.T("GrabVault 图标")).Size(size, size).Shrink(0).Fit(ui.Contain)
+func BrandIcon(size float32) ui.Element {
+	return ui.Image(applicationIconBitmap).Fit(ui.Contain).Label(l10n.T("GrabVault 图标")).Style(s.Width(size), s.Height(size)).Style(s.NoShrink(true))
 }
 
 func SetWindowIcon(window *mygo.Window) {

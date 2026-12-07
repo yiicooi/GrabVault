@@ -1,6 +1,7 @@
 package historyui
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"grabvault/internal/history"
@@ -11,14 +12,15 @@ import (
 var historyLightTheme = uikit.PanelTheme(false)
 var historyDarkTheme = uikit.PanelTheme(true)
 
-func historyPane(c *ui.Context, pane ui.Element) ui.Element {
+func historyPane(pane ui.Element) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	depth := float32(.035)
 	if t.Dark {
 		depth = .12
 	}
-	return pane.Radius(14).Background(t.Surface).Border(1, t.Border).
-		Shadow(0, 2, 6, 0, ui.RGB(0, 0, 0).Alpha(depth))
+	return pane.Style(s.Radius(14)).Style(s.Background(s.Palette.Surface)).Style(s.BorderWidth(1), s.BorderColor(s.Palette.Border)).
+		Style(s.Shadow(s.BoxShadow{X: 0, Y: 2, Blur: 6, Spread: 0, Color: s.RGB(0, 0, 0).Alpha(depth)}))
 }
 
 var (
@@ -29,7 +31,7 @@ var (
 	historyFileIcon  = uikit.ActionSVG(`<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h6"/>`, false)
 )
 
-func categoryAppearance(e history.Entry, dark bool) (*ui.SVG, ui.Color) {
+func categoryAppearance(e history.Entry, dark bool) (*ui.SVG, s.Color) {
 	icon, hue := historyTextIcon, float32(262)
 	switch categoryLabel(e) {
 	case "链接":
@@ -42,14 +44,15 @@ func categoryAppearance(e history.Entry, dark bool) (*ui.SVG, ui.Color) {
 		icon, hue = historyFileIcon, 68
 	}
 	if dark {
-		return icon, ui.Oklch(.77, .12, hue).SRGB()
+		return icon, s.Oklch(.77, .12, hue).SRGB()
 	}
-	return icon, ui.Oklch(.54, .15, hue).SRGB()
+	return icon, s.Oklch(.54, .15, hue).SRGB()
 }
 
-func categoryBadge(c *ui.Context, e history.Entry, size float32) {
+func categoryBadge(e history.Entry, size float32) {
+	c := ui.Current()
 	icon, color := categoryAppearance(e, c.Theme().Dark)
-	ui.Box(c).Size(size, size).Shrink(0).Center().Radius(8).Background(color.Alpha(.13)).Children(func() {
-		ui.Icon(c, icon).FontSize(size * .5).TextColor(color)
+	ui.Box().Style(s.Width(size), s.Height(size)).Style(s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.Radius(8), s.Background(color.Alpha(.13))).Children(func() {
+		ui.Icon(icon).Style(s.FontSize(size*.5), s.TextColor(color))
 	})
 }

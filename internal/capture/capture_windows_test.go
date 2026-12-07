@@ -15,6 +15,7 @@ import (
 	"unsafe"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/sys/windows"
 
@@ -71,7 +72,9 @@ func TestWindowsCaptureVisibilityAndNoFadeGhost(t *testing.T) {
 			return
 		}
 		region = image.Rect(int(r.Left)+150, int(r.Top)+150, int(r.Left)+230, int(r.Top)+230)
-		backdrop = mygo.NewWindow(mygo.WindowOptions{Title: "GrabVault · 截图底色测试", Width: 240, Height: 200, Frameless: true, AlwaysOnTop: true, Content: ui.View(func(c *ui.Context) { ui.Box(c).Fill().Background(ui.RGB(green.R, green.G, green.B)) })})
+		backdrop = mygo.NewWindow(mygo.WindowOptions{Title: "GrabVault · 截图底色测试", Width: 240, Height: 200, Frameless: true, AlwaysOnTop: true, Content: ui.View(func() {
+			ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(green.R, green.G, green.B)))
+		})})
 	})
 	if setupErr != nil {
 		t.Fatal(setupErr)

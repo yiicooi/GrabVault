@@ -48,7 +48,7 @@ func TestUpdateCheckDownloadAndInstallAreSeparateActions(t *testing.T) {
 	opened := ""
 	a := New(Config{Updates: service, UpdateMode: update.Portable, InstallUpdate: func(context.Context, update.Package) error { installed++; return nil }, QuitForUpdate: func() { quit++ }, OpenRelease: func(url string) error { opened = url; return nil }})
 	a.section = "about"
-	tt := ui.NewTester(a.view, windowWidth, windowHeight)
+	tt := ui.NewTester(a.view, float32(windowWidth), float32(windowHeight))
 	if !tt.HasText("v" + branding.Version) {
 		t.Fatal("current version not shown")
 	}
@@ -129,7 +129,7 @@ func TestNoUpdateAndUnsupportedPlatformHaveNoInstallAction(t *testing.T) {
 		a := New(Config{Updates: service, UpdateMode: update.Unsupported})
 		a.section = "about"
 		a.draft.Language = "en"
-		tt := ui.NewTester(a.view, 504, 440)
+		tt := ui.NewTester(a.view, float32(504), float32(440))
 		if err := tt.Click("Check for updates"); err != nil {
 			t.Fatal(err)
 		}

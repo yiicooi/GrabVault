@@ -2,10 +2,12 @@ package capture
 
 import (
 	"fmt"
+	"grabvault/internal/uikit"
 	"image"
 	"math"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"grabvault/internal/annotate"
@@ -31,6 +33,7 @@ func (e *Editor) previewMarks() []annotate.Mark {
 }
 
 func (e *Editor) beginText(p image.Point) {
+	defer e.state.Refresh()
 	e.commitText()
 	index := -1
 	m := e.newMark(p)
@@ -58,6 +61,7 @@ func (e *Editor) beginText(p image.Point) {
 }
 
 func (e *Editor) commitText() {
+	defer e.state.Refresh()
 	if e.textEdit == nil {
 		return
 	}
@@ -74,74 +78,103 @@ func (e *Editor) commitText() {
 }
 
 func (e *Editor) cancelText() {
+	defer e.state.Refresh()
 	e.textEdit, e.text, e.textComposing = nil, "", false
 	e.message = "已取消本次文字编辑"
 	e.render()
 }
 
-func (e *Editor) inlineText(c *ui.Context, fit annotate.Fit, canvasW, canvasH float32) {
-	if e.textEdit == nil {
-		return
-	}
-	m := e.textEdit.mark
-	m.Text = e.text
-	bounds := annotate.TextBounds(m)
-	fontSize := max(1, float32(annotate.TextSize(m))*float32(fit.Scale))
-	lineHeight := max(fontSize, float32(bounds.Dy())/float32(strings.Count(m.Text, "\n")+1)*float32(fit.Scale))
-	// Preserve the text's anchor near image edges; moving the whole input
-	// left/up would show the text at a different position from the PNG.
-	x := max(0, float32(fit.X+float64(m.From.X)*fit.Scale)-4)
-	y := max(0, float32(fit.Y+float64(m.From.Y)*fit.Scale)-4)
-	if e.owner != nil {
-		cut := selectionRect(fit, e.owner.area())
-		x, y = max(cut.X-4, x), max(cut.Y-4, y)
-		canvasW, canvasH = min(canvasW, cut.X+cut.W), min(canvasH, cut.Y+cut.H)
-	}
-	width := max(1, min(canvasW-x, max(170, float32(bounds.Dx())*float32(fit.Scale)+20)))
-	height := max(1, min(canvasH-y, max(42, lineHeight*float32(strings.Count(m.Text, "\n")+1)+10)))
-	col := ui.RGB(m.Color.R, m.Color.G, m.Color.B)
-	ui.TextAreaBase(c.Key(e.textSession), &e.text).Label(l10n.T("图中文字编辑框")).Bind(&e.textInput).Placeholder(l10n.T("输入文字…")).Absolute().Left(x).Top(y).Size(width, height).MinWidth(0).MinHeight(0).Padding(4).FontSize(fontSize).FixedLineHeight(lineHeight).NoWrap().Scrollbars(false).TextColor(col).CaretColor(col).Background(ui.RGBA(0, 0, 0, 0)).Border(1, c.Theme().Accent).Radius(3).AutoFocus().Disabled(e.busy).ObserveInput(func(ev ui.InputEvent) {
-		if ev.Kind == ui.InputCompose {
-			e.textComposing = ev.Text != ""
+func (e *Editor) inlineText() {
+	e.state.Mount()
+	ui.DynamicOn(func() uint64 {
+		e.state.Track()
+		if e.textEdit == nil {
+			return 0
 		}
-	}).HandleInput(func(ev ui.InputEvent) bool {
-		if !e.textComposing && ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyEnter && ev.Mods&ui.Shift == 0 {
-			e.commitText()
-			e.canvas.Focus()
-			return true
+		return e.textSession
+	}, func(session uint64) {
+		if session == 0 {
+			return
 		}
-		return false
+		canvasSize := e.canvas.Size()
+		layout := func() (r, handle ui.Rect, fontSize, lineHeight float32, col s.Color) {
+			e.state.Track()
+			m := e.textEdit.mark
+			m.Text = e.text
+			r0 := canvasSize.Get()
+			if r0.Width == 0 {
+				b := e.canvas.Bounds()
+				r0 = ui.Size{Width: b.W, Height: b.H}
+			}
+			w, h := r0.Width, r0.Height
+			fit := annotate.FitImage(float64(w), float64(h), e.doc.Base.Bounds().Dx(), e.doc.Base.Bounds().Dy())
+			bounds := annotate.TextBounds(m)
+			fontSize = max(1, float32(annotate.TextSize(m))*float32(fit.Scale))
+			lineHeight = max(fontSize, float32(bounds.Dy())/float32(strings.Count(m.Text, "\n")+1)*float32(fit.Scale))
+			x := max(0, float32(fit.X+float64(m.From.X)*fit.Scale)-4)
+			y := max(0, float32(fit.Y+float64(m.From.Y)*fit.Scale)-4)
+			if e.owner != nil {
+				cut := selectionRect(fit, e.owner.area())
+				x, y = max(cut.X-4, x), max(cut.Y-4, y)
+				w, h = min(w, cut.X+cut.W), min(h, cut.Y+cut.H)
+			}
+			width := max(1, min(w-x, max(170, float32(bounds.Dx())*float32(fit.Scale)+20)))
+			height := max(1, min(h-y, max(42, lineHeight*float32(strings.Count(m.Text, "\n")+1)+10)))
+			r = ui.Rect{X: x, Y: y, W: width, H: height}
+			hx, hy := x-24, y
+			if hx < 0 {
+				hx, hy = x, y-24
+				if hy < 0 {
+					hy = min(h-22, y+height+2)
+				}
+			}
+			handle = ui.Rect{X: max(0, min(w-22, hx)), Y: max(0, min(h-22, hy)), W: 22, H: 22}
+			col = s.RGB(m.Color.R, m.Color.G, m.Color.B)
+			return
+		}
+		uikit.TextAreaBase(&e.state, &e.text).Placeholder(l10n.T("输入文字…")).Key(session).Label(l10n.T("图中文字编辑框")).Ref(&e.textInput).Style(s.Position(s.Absolute), s.MinWidth(0), s.MinHeight(0), s.Padding(4), s.NoWrap(true), s.Background(s.Transparent), s.BorderWidth(1), s.BorderColor(s.Palette.Accent), s.Radius(3), s.Dynamic(func() s.Attr {
+			r, _, font, line, col := layout()
+			return s.Of(s.Left(r.X), s.Top(r.Y), s.Width(r.W), s.Height(r.H), s.FontSize(font), s.FixedLineHeight(line), s.TextColor(col), s.CaretColor(col))
+		})).Scrollbars(false).AutoFocus().Disabled(func() bool { e.state.Track(); return e.busy }).ObserveInput(func(ev ui.InputEvent) {
+			if ev.Kind == ui.InputCompose {
+				e.textComposing = ev.Text != ""
+			}
+		}).OnKey(func(ev ui.KeyEvent) bool {
+			if !e.textComposing && ev.Key == ui.KeyEnter && ev.Mods&ui.Shift == 0 {
+				e.commitText()
+				e.canvas.Focus()
+				return true
+			}
+			return false
+		})
+		var handle ui.Element
+		uikit.Pointer(ui.Box().Key("text-move").Label(l10n.T("拖动文字")).Tooltip(l10n.T("按住拖动以移动文字")).Ref(&handle).Style(s.Position(s.Absolute), s.Padding(3), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Accent), s.Radius(4), s.Cursor(s.CursorMove), s.Dynamic(func() s.Attr {
+			_, r, _, _, _ := layout()
+			return s.Of(s.Left(r.X), s.Top(r.Y), s.Width(r.W), s.Height(r.H))
+		})).KeepFocus().Disabled(func() bool { e.state.Track(); return e.busy }), func(ev ui.PointerEvent) bool {
+			r := handle.Bounds()
+			b := e.canvas.Bounds()
+			sz := ui.Size{Width: b.W, Height: b.H}
+			fit := annotate.FitImage(float64(sz.Width), float64(sz.Height), e.doc.Base.Bounds().Dx(), e.doc.Base.Bounds().Dy())
+			return e.moveText(ev, ui.Point{X: r.X + ev.X, Y: r.Y + ev.Y}, fit.Scale)
+		}).Children(func() { ui.Icon(moveTextIcon).Style(s.FontSize(16), s.TextColor(s.Palette.Accent)) })
 	})
-	// Keep the drag target separate from the input so text selection and IME
-	// editing continue to work. Near the left edge, place it above or below.
-	handleX, handleY := x-24, y
-	if handleX < 0 {
-		handleX, handleY = x, y-24
-		if handleY < 0 {
-			handleY = min(canvasH-22, y+height+2)
-		}
-	}
-	handleX, handleY = max(0, min(canvasW-22, handleX)), max(0, min(canvasH-22, handleY))
-	var handle ui.Handle
-	ui.Box(c.Key("text-move")).Label(l10n.T("拖动文字")).Tooltip(l10n.T("按住拖动以移动文字")).Bind(&handle).Absolute().Left(handleX).Top(handleY).Size(22, 22).Padding(3).Background(c.Theme().Surface).Border(1, c.Theme().Accent).Radius(4).Cursor(ui.CursorMove).KeepFocus().Disabled(e.busy).HandleInput(func(ev ui.InputEvent) bool {
-		bounds := handle.Bounds(c)
-		return e.moveText(ev, ui.Point{X: bounds.X + ev.X, Y: bounds.Y + ev.Y}, fit.Scale)
-	}).Children(func() { ui.Icon(c, moveTextIcon).FontSize(16).TextColor(c.Theme().Accent) })
 }
 
-func (e *Editor) moveText(ev ui.InputEvent, p ui.Point, scale float64) bool {
+func (e *Editor) moveText(ev ui.PointerEvent, p ui.Point, scale float64) bool {
+	defer e.state.Refresh()
 	edit := e.textEdit
 	if edit == nil || e.busy || e.closed || scale <= 0 {
 		return false
 	}
 	switch ev.Kind {
-	case ui.InputPointerDown:
+	case ui.PointerPress:
 		if ev.Button != 0 {
 			return false
 		}
 		edit.dragging, edit.dragStart, edit.dragMark = true, p, edit.mark
 		return true
-	case ui.InputPointerMove, ui.InputPointerUp:
+	case ui.PointerMove, ui.PointerRelease, ui.PointerCancel:
 		if !edit.dragging {
 			return false
 		}
@@ -151,8 +184,8 @@ func (e *Editor) moveText(ev ui.InputEvent, p ui.Point, scale float64) bool {
 		delta.X = max(area.Min.X-from.X, min(area.Max.X-1-from.X, delta.X))
 		delta.Y = max(area.Min.Y-from.Y, min(area.Max.Y-1-from.Y, delta.Y))
 		edit.mark.From, edit.mark.To = from.Add(delta), edit.dragMark.To.Add(delta)
-		if ev.Kind == ui.InputPointerUp {
-			if ev.Canceled {
+		if ev.Kind == ui.PointerRelease || ev.Kind == ui.PointerCancel {
+			if ev.Kind == ui.PointerCancel {
 				edit.mark = edit.dragMark
 			}
 			edit.dragging = false

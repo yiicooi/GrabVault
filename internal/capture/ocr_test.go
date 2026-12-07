@@ -185,7 +185,7 @@ func TestOCRResultViewEditsAndReturns(t *testing.T) {
 	s := e.beginOCR()
 	s.text = "原始识别"
 	s.message = "识别完成"
-	tt := ui.NewTester(s.view, 640, 480)
+	tt := ui.NewTester(s.view, float32(640), float32(480))
 	if _, ok := tt.Find("识别结果"); !ok {
 		t.Fatal("missing editable result")
 	}
@@ -208,7 +208,7 @@ func TestOCRResultViewEditsAndReturns(t *testing.T) {
 func TestOCRToolbarFitsCompactLayouts(t *testing.T) {
 	for _, width := range []int{416, 500, 680, 900} {
 		e := ocrEditor(t, Config{})
-		tt := ui.NewTester(e.view, width, 280)
+		tt := ui.NewTester(e.view, float32(width), float32(280))
 		for _, label := range []string{"提取文字", "另存 PNG", "复制", "关闭"} {
 			r, ok := tt.Find(label)
 			if !ok || r.X < 0 || r.X+r.W > float32(width)+1 {
@@ -272,7 +272,7 @@ func TestOCRSidebarStaysInsideOverlayAndPreservesCrop(t *testing.T) {
 		}
 		button, _ := tt.Find("复制文字")
 		if button.H == 0 || button.Y+button.H > panel.Y+panel.H {
-			tt.Scroll(panel.X+panel.W-4, panel.Y+panel.H/2, 0, 400)
+			tt.Scroll(ui.Point{X: panel.X + panel.W - 4, Y: panel.Y + panel.H/2}, 0, 400)
 		}
 		for _, label := range []string{"复制文字", "重新识别"} {
 			r, ok := tt.Find(label)
@@ -306,7 +306,7 @@ func TestOCRSidebarInStandaloneEditor(t *testing.T) {
 				return settings
 			},
 		})
-		tt := ui.NewTester(e.view, width, 480)
+		tt := ui.NewTester(e.view, float32(width), float32(480))
 		if err := tt.Click("提取文字"); err != nil {
 			t.Fatal(err)
 		}
@@ -361,7 +361,7 @@ func TestOCRSidebarEscapeCancelsRunningTask(t *testing.T) {
 			return "迟到文字", nil
 		}),
 	})
-	tt := ui.NewTester(e.view, 900, 480)
+	tt := ui.NewTester(e.view, float32(900), float32(480))
 	if err := tt.Click("提取文字"); err != nil {
 		t.Fatal(err)
 	}
