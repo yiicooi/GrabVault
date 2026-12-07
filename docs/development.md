@@ -7,7 +7,7 @@
 - Go 1.27.3 或更新版本，依赖清单见 [go.mod](../go.mod)。
 - MyGo 固定为 v0.11.1，使用 Go 原生 UI，无需 Node、Bun 或 WebView2。
 - 应用和剪贴板适配使用 MyGo 的跨平台实现，已通过 Linux amd64、macOS amd64 和 arm64 编译；macOS arm64 已通过本机自动测试与原生桌面冒烟测试，完整范围见 [macOS 测试记录](acceptance-macos.md)。macOS Intel 与 Linux 的桌面行为仍待实机验证。
-- 截图采集和选区窗口定位支持 Windows 和 macOS 14+；当前自动发布流程与安装、便携包面向 Windows x64。
+- 截图采集和选区窗口定位支持 Windows 和 macOS 14+；统一发布流程包含 Windows x64 安装版、便携版及 macOS Apple Silicon、Intel DMG。
 
 首次运行需要下载 Go 依赖和对应平台的 MyGo 官方 SQLite 运行库；Windows 发布包包含 `Sqlitecore.dll`，终端用户运行时无需另行下载。Linux 桌面还需具备 MyGo 原生后端使用的系统图形库。
 
@@ -87,7 +87,7 @@ GRABVAULT_TEST_SYSTEM_CLIPBOARD=1 go test -tags integration -p 1 ./internal/app 
 
 下载文件位于 `dist/macos-release-<架构>/`。跨架构运行脚本时，Go 和 Vision 测试使用当前主机架构，跳过目标架构的打包后 OCR 子进程测试；CI 的两台 runner 均执行本机验证。
 
-此流程生成 Actions 构建附件，不会创建或修改 GitHub Release。Windows 的标签发布流程继续独立运行。macOS 包使用 ad hoc 签名；正式分发所需的 Developer ID 证书和公证凭据尚未配置。
+单独运行此流程时生成 Actions 构建附件。推送版本标签或手动运行 [Release](../.github/workflows/release.yml) 时，统一发布流程复用这两个 macOS 构建任务，并等待 Windows 构建成功后一起公开 GitHub Release。macOS 包使用 ad hoc 签名；正式分发所需的 Developer ID 证书和公证凭据尚未配置。
 
 ## Windows 发布构建
 
@@ -159,9 +159,9 @@ python native/ocr/verify.py resources/windows-amd64/ocr
 
 ## 发布到 GitHub Releases
 
-项目仓库为 [yiicooi/GrabVault](https://github.com/yiicooi/GrabVault)，发布流程见 [Windows release](../.github/workflows/release-windows.yml)。
+项目仓库为 [yiicooi/GrabVault](https://github.com/yiicooi/GrabVault)，统一发布流程见 [Release](../.github/workflows/release.yml)。
 
-首次将源码推送到仓库的默认分支后，进入 **Actions → Windows release → Run workflow**。流程读取 `mygo.json` 的版本号，运行测试和静态检查，在 Windows 上构建安装包与便携包，并发布对应的 `v<版本>` Release。使用仓库自带的 `GITHUB_TOKEN`，工作流声明所需的 `contents: write` 权限，无需在源码中保存个人访问令牌。
+可以进入 **Actions → Release → Run workflow**，或推送版本标签触发。流程读取 `mygo.json` 的版本号，在 Windows 和两种架构的 macOS runner 上构建并测试。三个平台任务全部成功后，发布任务合并附件、检查所有 SHA-256 清单，在草稿中上传七个文件，最后公开对应的 `v<版本>` Release。仅发布任务持有 `contents: write`；使用仓库自带的 `GITHUB_TOKEN`，无需在源码中保存个人访问令牌。
 
 后续发布时，先同步 `mygo.json`、应用运行时版本和发布说明，再提交更改并推送相应版本标签；也可以再次手动运行流程。标签中的版本必须与 `mygo.json` 一致，已经发布的版本不会被覆盖。
 
@@ -190,8 +190,12 @@ go run ./cmd/package -release-dir dist/windows-release
 | `GrabVault-Setup-x64.exe` | [最新版安装包](https://github.com/yiicooi/GrabVault/releases/latest/download/GrabVault-Setup-x64.exe) |
 | `GrabVault-Portable-x64.zip` | [最新版便携包](https://github.com/yiicooi/GrabVault/releases/latest/download/GrabVault-Portable-x64.zip) |
 | `SHA256SUMS.txt` | [两份下载文件的校验值](https://github.com/yiicooi/GrabVault/releases/latest/download/SHA256SUMS.txt) |
+| `GrabVault-macOS-arm64.dmg` | [Apple Silicon 安装镜像](https://github.com/yiicooi/GrabVault/releases/latest/download/GrabVault-macOS-arm64.dmg) |
+| `GrabVault-macOS-amd64.dmg` | [Intel 安装镜像](https://github.com/yiicooi/GrabVault/releases/latest/download/GrabVault-macOS-amd64.dmg) |
+| `SHA256SUMS-macos-arm64.txt` | [Apple Silicon 校验值](https://github.com/yiicooi/GrabVault/releases/latest/download/SHA256SUMS-macos-arm64.txt) |
+| `SHA256SUMS-macos-amd64.txt` | [Intel 校验值](https://github.com/yiicooi/GrabVault/releases/latest/download/SHA256SUMS-macos-amd64.txt) |
 
-稳定的附件名让 README 下载链接无需随版本更改。版本标签仍区分每次发布；本地 `dist/windows-amd64/` 中的文件继续保留版本号。发布流程先在草稿中上传全部附件，再公开 Release；首次发布前，上述下载入口暂不可用。
+macOS 附件本地位于 `dist/macos-release-<架构>/`。稳定的附件名让 README 下载链接无需随版本更改。版本标签仍区分每次发布；本地原始打包文件继续保留版本号。发布前运行 `python3 -m unittest discover -s scripts/tests -v` 验证缺件、损坏、已有公开版本、错误草稿和上传失败不会导致不完整的 Release 被公开。
 
 ## 从其他系统交叉编译
 

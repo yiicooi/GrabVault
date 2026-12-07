@@ -1,6 +1,8 @@
-GrabVault 0.3.20 · Windows x64
+GrabVault 0.3.24 · Windows x64 / macOS 14+
 
-运行 GrabVault.exe。便携版请保留同目录中的 Sqlitecore.dll 和完整 ocr 目录。
+Windows：运行 GrabVault.exe。便携版请保留同目录中的 Sqlitecore.dll 和完整 ocr 目录。
+macOS：打开 DMG，将 GrabVault 拖入“应用程序”；Apple Silicon 选择 arm64，Intel 选择 amd64。
+macOS 首次截图需在系统设置中允许屏幕录制；文字识别使用系统 Apple Vision，无需额外模型。当前 macOS 包使用 ad hoc 签名，尚未完成 Apple 公证。
 主界面、窗口标题栏与任务栏、托盘及安装包统一使用红色剪刀与复制纸张图标。
 Ctrl+Shift+V 打开历史，Ctrl+Shift+A 区域截图。
 截图工具栏的“提取文字”在截图右侧显示文字侧栏，不新开窗口；可离线识别中英文，编辑后复制，或按 Esc 收起侧栏。
@@ -38,6 +40,6 @@ Enter 确认、Shift+Enter 换行、Esc 取消本次文字编辑及位置变化�
 代码预览自动识别常见语言并高亮，支持 JSON 格式化和换行切换。预览最多显示 20,000 个字符、2,000 行，复制始终保留完整原文。
 卡片右下角显示连续序号，滚动条使用独立预留区域。每批 100 条，滚动到底附近自动加载，最多保留 500 条列表摘要。
 列表顶部“向前加载 100 条”可恢复前面的记录；完整历史始终保存在本地。
-历史保存在 %LOCALAPPDATA%\GrabVault，默认约 500 MB，普通存储、不加密。
+Windows 历史保存在 %LOCALAPPDATA%\GrabVault；macOS 历史保存在 ~/Library/Application Support/GrabVault。默认约 500 MB，普通存储、不加密。
 空间不足后暂停新增，不自动删除。可按月份预览并确认清理旧记录。
 有备注、已收藏或已置顶的内容不会被批量清理。

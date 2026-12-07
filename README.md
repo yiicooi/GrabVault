@@ -23,7 +23,7 @@
 | macOS Intel（14+） | 共享实现，待实机验证 | 已实现，待实机验证 |
 | Linux amd64 | 共享实现，已通过编译，待桌面验证 | 尚未实现 |
 
-Linux 的剪贴板监听、托盘和全局快捷键受桌面环境影响。Windows 提供自动发布包；macOS 在每次推送 `main` 后自动构建 Apple Silicon 和 Intel 安装镜像，可从 [macOS build](https://github.com/yiicooi/GrabVault/actions/workflows/build-macos.yml) 的构建附件下载。macOS、Linux 也可从源码构建，功能范围和命令见 [开发与构建](docs/development.md)。
+Linux 的剪贴板监听、托盘和全局快捷键受桌面环境影响。[GitHub Releases](https://github.com/yiicooi/GrabVault/releases) 同时提供 Windows 和 macOS Apple Silicon、Intel 安装包。推送 `main` 时也会生成 [macOS 测试构建](https://github.com/yiicooi/GrabVault/actions/workflows/build-macos.yml)。macOS、Linux 可从源码构建，功能范围和命令见 [开发与构建](docs/development.md)。
 
 ## 界面预览
 
@@ -47,6 +47,8 @@ Linux 的剪贴板监听、托盘和全局快捷键受桌面环境影响。Windo
 - **版本与更新**：设置中显示版本号，手动检查 GitHub Releases；Windows 安装版和便携版均支持下载校验与更新。
 
 ## 安装与快速开始
+
+macOS 14+：[Apple Silicon DMG](https://github.com/yiicooi/GrabVault/releases/latest/download/GrabVault-macOS-arm64.dmg) · [Intel DMG](https://github.com/yiicooi/GrabVault/releases/latest/download/GrabVault-macOS-amd64.dmg)。打开镜像并将 GrabVault 拖入“应用程序”。当前 macOS 包使用 ad hoc 签名，尚未完成 Apple 公证；首次截图需授权屏幕录制。
 
 以下安装与截图步骤适用于当前 Windows x64 发布包：
 

@@ -1,3 +1,3 @@
 package branding
 
-const Version = "0.3.23"
+const Version = "0.3.24"
