@@ -48,7 +48,22 @@ Linux 的剪贴板监听、托盘和全局快捷键受桌面环境影响。[GitH
 
 ## 安装与快速开始
 
-macOS 14+：[Apple Silicon DMG](https://github.com/yiicooi/GrabVault/releases/latest/download/GrabVault-macOS-arm64.dmg) · [Intel DMG](https://github.com/yiicooi/GrabVault/releases/latest/download/GrabVault-macOS-amd64.dmg)。打开镜像并将 GrabVault 拖入“应用程序”。当前 macOS 包使用 ad hoc 签名，尚未完成 Apple 公证；首次截图需授权屏幕录制。
+macOS 14+：[Apple Silicon DMG](https://github.com/yiicooi/GrabVault/releases/latest/download/GrabVault-macOS-arm64.dmg) · [Intel DMG](https://github.com/yiicooi/GrabVault/releases/latest/download/GrabVault-macOS-amd64.dmg)。打开镜像并将 GrabVault 拖入“应用程序”。
+
+**macOS 首次打开：允许应用运行**
+
+当前 macOS 包使用 ad hoc 签名，尚未完成 Apple 公证。首次打开时，系统可能提示“无法验证开发者”或“Apple 无法验证 GrabVault 是否包含恶意软件”，并阻止启动。确认应用下载自本项目的 [GitHub Releases](https://github.com/yiicooi/GrabVault/releases) 后，可按以下步骤允许打开：
+
+1. 在“应用程序”中双击 GrabVault，出现安全提示后关闭提示窗口。
+2. 打开 **苹果菜单 → 系统设置 → 隐私与安全性**，向下滚动至“安全性”区域。
+3. 找到 GrabVault 被阻止打开的提示，点击 **“仍要打开”**，并按系统提示确认。
+4. 在再次出现的确认窗口中点击 **“打开”**。之后即可正常双击启动应用。
+
+“仍要打开”选项需先尝试启动被阻止的应用后才会出现。操作说明见 [Apple 官方支持](https://support.apple.com/zh-cn/102445)。
+
+**macOS 首次截图：授予屏幕录制权限**
+
+启动应用后，首次截图还需在 **系统设置 → 隐私与安全性 → 屏幕与系统音频录制** 中允许 GrabVault，并按系统提示重新打开应用。
 
 以下安装与截图步骤适用于当前 Windows x64 发布包：
 
